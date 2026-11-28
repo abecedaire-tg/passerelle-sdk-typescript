@@ -8,6 +8,7 @@ import {
   NoGatewayAvailableError,
   NotFoundError,
   PasserelleAPIError,
+  PasserelleAbortError,
   PasserelleConfigError,
   PasserelleConnectionError,
   PasserelleError,
@@ -23,7 +24,6 @@ import {
   networkErrorCode,
 } from '../../../src/core/errors';
 import type { CreateAPIErrorInput } from '../../../src/core/errors';
-import { assertInstanceOf } from '../../helpers/assert-instance-of';
 
 const BRAND = Symbol.for('@abecedaire/passerelle-sdk/error');
 const LONG_PROD = `sk_${'b'.repeat(40)}LAST`;
@@ -40,6 +40,16 @@ function input(overrides: Partial<CreateAPIErrorInput> = {}): CreateAPIErrorInpu
     keyEnvironment: 'production',
     ...overrides,
   };
+}
+
+/**
+ * Vérifie l'instance au runtime et réduit le type pour la suite du test.
+ */
+export function assertInstanceOf<T>(
+  value: unknown,
+  ctor: abstract new (...args: never[]) => T,
+): asserts value is T {
+  expect(value).toBeInstanceOf(ctor);
 }
 
 const hasInstance = (self: unknown, value: unknown): boolean =>
@@ -65,6 +75,7 @@ describe('noms de classes', () => {
     [NoGatewayAvailableError, 'NoGatewayAvailableError'],
     [InternalServerError, 'InternalServerError'],
     [WebhookSignatureVerificationError, 'WebhookSignatureVerificationError'],
+    [PasserelleAbortError, 'PasserelleAbortError'],
   ];
 
   for (const [cls, name] of classes) {
@@ -387,6 +398,18 @@ describe('réseau', () => {
     expect(err.requestOutcome).toBe('unknown');
     expect(err.timeoutMs).toBe(60000);
     expect(err.message).toContain('délai de 60000 ms dépassé');
+  });
+
+  it('annulation : sous-classe de PasserelleConnectionError, résultat transmis', () => {
+    const err = new PasserelleAbortError({
+      method: 'GET',
+      path: '/payments/pay_1',
+      attempts: 1,
+      requestOutcome: 'not_sent',
+    });
+    expect(err).toBeInstanceOf(PasserelleConnectionError);
+    expect(err.requestOutcome).toBe('not_sent');
+    expect(err.message).toContain('requête annulée par AbortSignal');
   });
 });
 

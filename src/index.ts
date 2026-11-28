@@ -1,5 +1,22 @@
 export { VERSION } from './core/version';
 
+export { APIPromise } from './core/api-promise';
+export type { APIResponse, ResponseMeta } from './core/api-promise';
+export type { RateLimitInfo } from './core/headers';
+export type {
+  AppInfo,
+  LogLevel,
+  RequestHookInfo,
+  RequestOptions,
+  ResponseHookInfo,
+} from './core/request';
+export type {
+  AbortSignalLike,
+  FetchLike,
+  FetchLikeInit,
+  FetchLikeResponse,
+} from './core/transport';
+
 export {
   AuthenticationError,
   BadRequestError,
@@ -9,6 +26,7 @@ export {
   NoGatewayAvailableError,
   NotFoundError,
   PasserelleAPIError,
+  PasserelleAbortError,
   PasserelleConfigError,
   PasserelleConnectionError,
   PasserelleError,

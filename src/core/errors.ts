@@ -159,6 +159,19 @@ export class PasserelleTimeoutError extends PasserelleConnectionError {
   }
 }
 
+export type AbortErrorParams = Omit<ConnectionErrorParams, 'reason'>;
+
+/** Requête annulée par l'AbortSignal fourni. Jamais relancée automatiquement. */
+export class PasserelleAbortError extends PasserelleConnectionError {
+  static override get errorName(): string {
+    return 'PasserelleAbortError';
+  }
+
+  constructor(params: AbortErrorParams) {
+    super({ ...params, reason: 'requête annulée par AbortSignal' });
+  }
+}
+
 /* -------------------------------------------------------------------------- */
 /* Helpers de vérification                                                    */
 /* -------------------------------------------------------------------------- */
@@ -242,6 +255,7 @@ export type APIErrorCode =
   | 'no_gateway_available'
   | 'internal_server_error'
   | 'unexpected_redirect'
+  | 'invalid_response'
   | 'api_error';
 
 export interface APIErrorParams {
