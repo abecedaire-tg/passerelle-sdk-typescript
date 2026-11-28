@@ -24,6 +24,10 @@ export default defineConfig(
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/explicit-module-boundary-types': 'error',
+      // Les nombres dans les messages (statut HTTP, tentatives) sont légitimes.
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      // Les getters statiques `errorName` sont volontaires (voir core/error-base.ts).
+      '@typescript-eslint/class-literal-property-style': 'off',
     },
   },
 
@@ -51,9 +55,10 @@ export default defineConfig(
           message: 'Object.hasOwn est absent de Node 14.18.',
         },
         {
-          selector: 'NewExpression[callee.name=/Error$/][arguments.length>1]',
+          selector:
+            'NewExpression[callee.name=/^(Error|TypeError|RangeError|SyntaxError)$/][arguments.length>1]',
           message:
-            'Error.cause natif est absent de Node 14.18 : stocker la cause dans une propriété dédiée.',
+            'Error.cause natif est absent de Node 14.18 : passer par PasserelleError({ cause }).',
         },
       ],
     },
