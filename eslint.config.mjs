@@ -38,7 +38,8 @@ export default defineConfig(
     settings: { n: { version: '>=14.18.0' } },
     rules: {
       'n/no-unsupported-features/es-builtins': 'error',
-      'n/no-unsupported-features/es-syntax': 'error',
+      // Syntaxe abaissée par tsc (target ES2020) et esbuild (node14.18).
+      'n/no-unsupported-features/es-syntax': 'off',
       'n/no-unsupported-features/node-builtins': 'error',
       'no-restricted-syntax': [
         'error',
