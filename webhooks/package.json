@@ -1,0 +1,6 @@
+{
+  "main": "../dist/webhooks.cjs",
+  "module": "../dist/webhooks.js",
+  "types": "../dist/webhooks.d.cts",
+  "sideEffects": false
+}
