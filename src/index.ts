@@ -72,3 +72,12 @@ export type {
   SubscriptionWebhookEvent,
   WebhookEvent,
 } from './webhooks/events';
+
+export type {
+  PaymentUpdateDecision,
+  PaymentUpdateReason,
+  PaymentUpdateState,
+  SubscriptionUpdateDecision,
+  SubscriptionUpdateReason,
+  SubscriptionUpdateState,
+} from './webhooks/updates';

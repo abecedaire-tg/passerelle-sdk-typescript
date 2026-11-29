@@ -11,3 +11,12 @@ export type {
 } from './events';
 export { constructWebhookEvent, parseUnverifiedWebhook, verifyWebhookSignature } from './verify';
 export type { RawBody, VerifyWebhookParams } from './verify';
+export { shouldApplyPaymentUpdate, shouldApplySubscriptionUpdate } from './updates';
+export type {
+  PaymentUpdateDecision,
+  PaymentUpdateReason,
+  PaymentUpdateState,
+  SubscriptionUpdateDecision,
+  SubscriptionUpdateReason,
+  SubscriptionUpdateState,
+} from './updates';
