@@ -11,7 +11,7 @@ export interface SandboxOnlyOptions extends RequestOptions {
   allowProductionKey?: boolean | undefined;
 }
 
-/** Refuse une opération sandbox avec une clé de production, sauf dérogation explicite (§12.2). */
+/** Refuse une opération sandbox avec une clé de production, sauf dérogation explicite. */
 export function assertSandboxKey(
   ctx: RequestContext,
   options: SandboxOnlyOptions | undefined,
@@ -29,7 +29,7 @@ export function assertSandboxKey(
 
 /**
  * Avertit (sans bloquer) quand une URL fournie n'est pas absolue ou utilise http:
- * la doc n'impose pas de format, le serveur tranche (§12.7).
+ * la doc n'impose pas de format, le serveur tranche.
  */
 export function warnOnInsecureUrls(
   ctx: RequestContext,
@@ -55,7 +55,7 @@ export function warnOnInsecureUrls(
   }
 }
 
-/** Avertit quand le mode de la ressource contredit l'environnement de la clé (§12.2). */
+/** Avertit quand le mode de la ressource contredit l'environnement de la clé. */
 export function warnOnLivemodeMismatch(ctx: RequestContext, data: unknown): void {
   if (!isPlainObject(data) || typeof data['livemode'] !== 'boolean') return;
   const live = data['livemode'];

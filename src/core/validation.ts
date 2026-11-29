@@ -1,7 +1,7 @@
 import type { ValidationIssue } from './errors';
 
 /**
- * Validations côté client. Règle (§12.0) : seuls les invariants écrits dans la documentation
+ * Validations côté client. Seuls les invariants écrits dans la documentation
  * bloquent une requête ; chaque contrôle cite son passage. Le serveur reste la source de vérité.
  */
 

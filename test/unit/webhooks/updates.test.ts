@@ -62,7 +62,7 @@ function expectedPayment(
   }
 }
 
-describe('shouldApplyPaymentUpdate : règles du §12.5', () => {
+describe('shouldApplyPaymentUpdate', () => {
   it('1. état connu absent : initial', () => {
     expect(shouldApplyPaymentUpdate(undefined, pay('pending', 0))).toEqual({
       apply: true,
@@ -126,6 +126,16 @@ describe('shouldApplyPaymentUpdate : règles du §12.5', () => {
     // Les règles 1 à 5 tranchent sans lire la date.
     expect(shouldApplyPaymentUpdate(undefined, broken).apply).toBe(true);
     expect(shouldApplyPaymentUpdate(pay('succeeded', 0), broken).reason).toBe('terminal');
+  });
+
+  it('updatedAt absent ou non textuel (appel JavaScript) : lève comme une date illisible', () => {
+    const missing = { ...pay('pending', 0), updatedAt: undefined } as unknown as PaymentUpdateState;
+    const numeric = {
+      ...pay('pending', 0),
+      updatedAt: 1_700_000_000_000,
+    } as unknown as PaymentUpdateState;
+    expect(() => shouldApplyPaymentUpdate(pay('pending', 0), missing)).toThrow(/ISO 8601/);
+    expect(() => shouldApplyPaymentUpdate(numeric, pay('pending', 5))).toThrow(/ISO 8601/);
   });
 
   it('ne mute rien et renvoie une décision figée', () => {
