@@ -16,6 +16,7 @@ import {
   PasserelleValidationError,
   PaymentVerificationError,
   PermissionDeniedError,
+  PaymentWaitTimeoutError,
   RateLimitError,
   UntrustedRedirectError,
   WebhookSignatureVerificationError,
@@ -76,6 +77,7 @@ describe('noms de classes', () => {
     [InternalServerError, 'InternalServerError'],
     [WebhookSignatureVerificationError, 'WebhookSignatureVerificationError'],
     [PasserelleAbortError, 'PasserelleAbortError'],
+    [PaymentWaitTimeoutError, 'PaymentWaitTimeoutError'],
   ];
 
   for (const [cls, name] of classes) {

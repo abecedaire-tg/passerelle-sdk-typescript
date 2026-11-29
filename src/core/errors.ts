@@ -2,6 +2,7 @@ import { PasserelleError } from './error-base';
 import type { PasserelleErrorOptions } from './error-base';
 import type { KeyEnvironment } from './key';
 import { redactHeaders, redactString, redactValue, truncate } from './redact';
+import type { Payment } from '../types/payment';
 
 export { PasserelleError } from './error-base';
 export type { PasserelleErrorOptions } from './error-base';
@@ -205,6 +206,43 @@ export class PaymentVerificationError extends PasserelleError {
         .join(' ; ')}.`,
     );
     this.mismatches = Object.freeze(mismatches.map((m) => Object.freeze({ ...m })));
+  }
+}
+
+export interface PaymentWaitTimeoutParams {
+  reference: string;
+  timeoutMs: number;
+  polls: number;
+  lastPayment: Payment;
+}
+
+/**
+ * Levée par `payments.waitForFinal` : le paiement est toujours `pending` à l'échéance.
+ * Ce n'est PAS un échec de paiement ni un échec réseau : le client peut encore payer.
+ * Relisez-le avec `payments.retrieve()` ou attendez son webhook.
+ *
+ * `lastPayment` (dernier état lu) est non énumérable : il contient des données client et ne
+ * doit pas apparaître dans les logs d'erreur par accident.
+ */
+export class PaymentWaitTimeoutError extends PasserelleError {
+  static override get errorName(): string {
+    return 'PaymentWaitTimeoutError';
+  }
+
+  readonly reference: string;
+  readonly timeoutMs: number;
+  /** Nombre de lectures effectuées. */
+  readonly polls: number;
+  declare readonly lastPayment: Payment;
+
+  constructor(params: PaymentWaitTimeoutParams) {
+    super(
+      `Le paiement ${params.reference} est toujours en attente après ${params.timeoutMs} ms (${params.polls} vérification(s)). Ce n'est pas un échec : lisez error.lastPayment, relisez-le avec payments.retrieve() ou attendez son webhook.`,
+    );
+    this.reference = params.reference;
+    this.timeoutMs = params.timeoutMs;
+    this.polls = params.polls;
+    Object.defineProperty(this, 'lastPayment', { value: params.lastPayment, enumerable: false });
   }
 }
 
