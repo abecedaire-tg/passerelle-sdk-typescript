@@ -1,0 +1,33 @@
+{
+  "reference": "pay_0d9ace5b-62eb-4a5b-8869-b66c9b62eb6c",
+  "code": "48213907561234",
+  "status": "succeeded",
+  "isFinal": true,
+  "livemode": true,
+  "source": "direct",
+  "subscription": null,
+  "amount": 100000,
+  "currency": "GNF",
+  "amountXOF": 6520,
+  "exchange": {
+    "rate": 0.0652,
+    "at": "2026-10-01T10:00:00.000Z"
+  },
+  "country": "GN",
+  "paymentMethod": "MOBILE_MONEY",
+  "operator": "orange-gn",
+  "customer": {
+    "name": "Mamadou Diallo",
+    "phone": "+224621234567"
+  },
+  "description": "Commande 42",
+  "metadata": {
+    "orderId": "cmd_42"
+  },
+  "redirectUrl": null,
+  "paymentStatusUrl": "https://passerelle.abecedaire.tg/pay/48213907561234",
+  "failureReason": null,
+  "createdAt": "2026-10-01T10:00:00.000Z",
+  "paidAt": "2026-10-01T10:02:30.000Z",
+  "updatedAt": "2026-10-01T10:02:30.000Z"
+}

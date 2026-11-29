@@ -65,6 +65,8 @@ export interface RequestContext {
   readonly timeoutMs: number;
   readonly maxRetries: number;
   readonly autoIdempotency: boolean;
+  /** Validations côté client (option `validation` du client). */
+  readonly validation: boolean;
   /** undefined dans un navigateur : l'en-tête n'est alors pas envoyé. */
   readonly userAgent: string | undefined;
   readonly defaultHeaders: Readonly<Record<string, string>>;
@@ -73,7 +75,10 @@ export interface RequestContext {
     message: string,
     data?: Readonly<Record<string, unknown>>,
   ) => void;
+  /** Avertissement de l'API (en-tête Passerelle-Warning). */
   readonly emitWarning: (message: string) => void;
+  /** Avertissement émis par le SDK lui-même. */
+  readonly emitSdkWarning: (message: string) => void;
   readonly onRequest: ((info: RequestHookInfo) => void) | undefined;
   readonly onResponse: ((info: ResponseHookInfo) => void) | undefined;
   readonly sleep: (ms: number, signal?: AbortSignalLike) => Promise<void>;

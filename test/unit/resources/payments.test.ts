@@ -1,0 +1,310 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BadRequestError,
+  InternalServerError,
+  PasserelleValidationError,
+} from '../../../src/core/errors';
+import type { RequestContext } from '../../../src/core/request';
+import { Payments } from '../../../src/resources/payments';
+import type { PaymentCreateParams } from '../../../src/types/payment';
+import { loadFixture } from '../helpers/fixtures';
+import { rejectionOf } from '../helpers/signal';
+import { PROD_KEY, createTestContext, fakeTransport } from '../helpers/transport';
+import type { FakeStep } from '../helpers/transport';
+
+const PENDING = loadFixture('payment-pending-xof');
+const SUCCEEDED_GNF = loadFixture('payment-succeeded-gnf');
+const SUCCEEDED_XOF = loadFixture('payment-succeeded-xof');
+
+const VALID: PaymentCreateParams = {
+  amount: 1000,
+  customerName: 'Jane Doe',
+  customerPhone: '+22890123456',
+  returnUrl: 'https://votre-site.example/retour',
+};
+
+function setup(steps: FakeStep[], overrides: Partial<RequestContext> = {}) {
+  const transport = fakeTransport(steps);
+  const test = createTestContext(transport, overrides);
+  return { transport, payments: new Payments(test.ctx), ...test };
+}
+
+const asParams = (value: Record<string, unknown>): PaymentCreateParams =>
+  value as unknown as PaymentCreateParams;
+
+describe('payments.create', () => {
+  it('POST /payments : corps envoyé tel quel, réponse rendue telle quelle', async () => {
+    const { payments, transport } = setup([{ status: 201, body: PENDING }]);
+    const payment = await payments.create(VALID);
+
+    const sent = transport.requests[0];
+    expect(sent?.method).toBe('POST');
+    expect(sent?.url).toBe('https://api.passerelle.abecedaire.tg/payments');
+    expect(sent?.body).toBe(JSON.stringify(VALID));
+    expect(sent?.headers['idempotency-key']).toMatch(/^sdk_/);
+    expect(JSON.stringify(payment)).toBe(JSON.stringify(PENDING));
+  });
+
+  it('transmet les champs inconnus sans les retirer (appel JavaScript)', async () => {
+    const { payments, transport } = setup([{ status: 201, body: PENDING }]);
+    await payments.create(asParams({ ...VALID, futurChamp: 'x' }));
+    expect(transport.requests[0]?.body).toContain('"futurChamp":"x"');
+  });
+
+  it('utilise la clé d idempotence fournie', async () => {
+    const { payments, transport } = setup([{ status: 201, body: PENDING }]);
+    const { meta } = await payments
+      .create(VALID, { idempotencyKey: 'order-42-attempt-1' })
+      .withResponse();
+    expect(transport.requests[0]?.headers['idempotency-key']).toBe('order-42-attempt-1');
+    expect(meta.idempotencyKey).toBe('order-42-attempt-1');
+  });
+
+  it('relance une création sur 503 avec la même clé', async () => {
+    const { payments, transport } = setup([{ status: 503 }, { status: 201, body: PENDING }]);
+    await payments.create(VALID);
+    expect(transport.requests).toHaveLength(2);
+    expect(transport.requests[0]?.headers['idempotency-key']).toBe(
+      transport.requests[1]?.headers['idempotency-key'],
+    );
+  });
+});
+
+describe('payments.create : validations documentées', () => {
+  const invalid: readonly (readonly [string, Record<string, unknown>, string])[] = [
+    ['montant nul', { amount: 0 }, 'amount'],
+    ['montant négatif', { amount: -5 }, 'amount'],
+    ['montant NaN', { amount: Number.NaN }, 'amount'],
+    ['montant infini', { amount: Number.POSITIVE_INFINITY }, 'amount'],
+    ['montant textuel', { amount: '1000' }, 'amount'],
+    ['3 décimales', { amount: 1000.005 }, 'amount'],
+    ['notation exponentielle', { amount: 1e-7 }, 'amount'],
+    ['nom absent', { customerName: undefined }, 'customerName'],
+    ['téléphone sans indicatif ni pays', { customerPhone: '90123456' }, 'customerPhone'],
+    ['pays inconnu', { country: 'FR' }, 'country'],
+    ['devise inconnue', { currency: 'USD' }, 'currency'],
+    ['GNF hors Guinée', { currency: 'GNF', country: 'TG' }, 'currency'],
+    ['moyen inconnu', { paymentMethod: 'CASH' }, 'paymentMethod'],
+    ['type inconnu', { transactionType: 'SMS' }, 'transactionType'],
+    ['USSD par carte', { transactionType: 'USSD_PROMPT', paymentMethod: 'CARD' }, 'paymentMethod'],
+    ['USSD avec ALL', { transactionType: 'USSD_PROMPT', paymentMethod: 'ALL' }, 'paymentMethod'],
+    [
+      'USSD hors Togo sans opérateur',
+      { transactionType: 'USSD_PROMPT', country: 'BJ', customerPhone: '+22997000000' },
+      'operator',
+    ],
+    ['metadata tableau', { metadata: ['x'] }, 'metadata'],
+    ['description numérique', { description: 42 }, 'description'],
+    ['sandbox textuel', { sandbox: 'oui' }, 'sandbox'],
+  ];
+
+  for (const [name, change, field] of invalid) {
+    it(`${name} : refusé avant envoi (${field})`, async () => {
+      const { payments, transport } = setup([{ status: 201, body: PENDING }]);
+      const error = await rejectionOf(payments.create(asParams({ ...VALID, ...change })));
+      expect(error).toBeInstanceOf(PasserelleValidationError);
+      expect((error as PasserelleValidationError).issues.map((i) => i.field)).toContain(field);
+      expect(transport.requests).toHaveLength(0);
+    });
+  }
+
+  const valid: readonly (readonly [string, Record<string, unknown>])[] = [
+    ['numéro local avec pays explicite', { customerPhone: '90123456', country: 'TG' }],
+    ['USSD au Togo sans opérateur (déduit par l API)', { transactionType: 'USSD_PROMPT' }],
+    [
+      'USSD hors Togo avec opérateur',
+      {
+        transactionType: 'USSD_PROMPT',
+        country: 'BJ',
+        operator: 'MTN',
+        customerPhone: '+22997000000',
+      },
+    ],
+    ['GNF en Guinée', { currency: 'GNF', country: 'GN', customerPhone: '+224621234567' }],
+    ['GNF sans pays (déduit par l API)', { currency: 'GNF', customerPhone: '+224621234567' }],
+    ['montant à 2 décimales', { amount: 1000.5 }],
+    ['montant minimal', { amount: 0.01 }],
+    ['nom vide (le serveur tranche)', { customerName: '' }],
+    ['ALL en lien de paiement', { paymentMethod: 'ALL' }],
+  ];
+
+  for (const [name, change] of valid) {
+    it(`${name} : accepté`, async () => {
+      const { payments, transport } = setup([{ status: 201, body: PENDING }]);
+      await payments.create(asParams({ ...VALID, ...change }));
+      expect(transport.requests).toHaveLength(1);
+    });
+  }
+
+  it('liste tous les problèmes à la fois', async () => {
+    const { payments } = setup([]);
+    const error = await rejectionOf(
+      payments.create(asParams({ amount: -1, customerPhone: '901', currency: 'EUR' })),
+    );
+    expect((error as PasserelleValidationError).issues.map((i) => i.field)).toEqual([
+      'amount',
+      'customerName',
+      'currency',
+      'customerPhone',
+    ]);
+  });
+
+  it('params non objet', async () => {
+    const { payments } = setup([]);
+    const error = await rejectionOf(payments.create(null as unknown as PaymentCreateParams));
+    expect((error as PasserelleValidationError).issues[0]?.field).toBe('params');
+  });
+
+  it('validation: false par appel : le serveur tranche', async () => {
+    const { payments, transport } = setup([
+      { status: 400, body: { message: 'amount must be a positive number', error: 'Bad Request' } },
+    ]);
+    const error = await rejectionOf(
+      payments.create({ ...VALID, amount: -1 }, { validation: false }),
+    );
+    expect(error).toBeInstanceOf(BadRequestError);
+    expect(transport.requests).toHaveLength(1);
+  });
+
+  it('validation: false sur le client', async () => {
+    const { payments, transport } = setup([{ status: 201, body: PENDING }], { validation: false });
+    await payments.create({ ...VALID, amount: 1000.005 });
+    expect(transport.requests).toHaveLength(1);
+  });
+});
+
+describe('payments.create : avertissements', () => {
+  it.each([
+    ['http://votre-site.example/retour', 'http://'],
+    ['/retour', "n'est pas une URL absolue"],
+  ])('returnUrl %s : avertissement, envoi maintenu', async (returnUrl, fragment) => {
+    const { payments, transport, sdkWarnings } = setup([{ status: 201, body: PENDING }]);
+    await payments.create({ ...VALID, returnUrl });
+    expect(sdkWarnings.join('\n')).toContain(fragment);
+    expect(transport.requests).toHaveLength(1);
+  });
+
+  it('webhookUrl en http : avertissement', async () => {
+    const { payments, sdkWarnings } = setup([{ status: 201, body: PENDING }]);
+    await payments.create({ ...VALID, webhookUrl: 'http://votre-site.example/hook' });
+    expect(sdkWarnings[0]).toContain('webhookUrl');
+  });
+
+  it('URLs https : aucun avertissement', async () => {
+    const { payments, sdkWarnings } = setup([{ status: 201, body: PENDING }]);
+    await payments.create({ ...VALID, webhookUrl: 'https://votre-site.example/hook' });
+    expect(sdkWarnings).toEqual([]);
+  });
+
+  it('clé de production et paiement simulé : avertissement', async () => {
+    const { payments, sdkWarnings } = setup([{ status: 201, body: PENDING }], {
+      apiKey: PROD_KEY,
+      keyEnvironment: 'production',
+    });
+    await payments.create(VALID);
+    expect(sdkWarnings[0]).toContain('livemode: false');
+  });
+
+  it('clé sandbox et paiement réel : avertissement', async () => {
+    const { payments, sdkWarnings } = setup([{ status: 201, body: SUCCEEDED_XOF }]);
+    await payments.create(VALID);
+    expect(sdkWarnings[0]).toContain('livemode: true');
+  });
+
+  it('clé sandbox et paiement simulé : rien à signaler', async () => {
+    const { payments, sdkWarnings } = setup([{ status: 201, body: PENDING }]);
+    await payments.create(VALID);
+    expect(sdkWarnings).toEqual([]);
+  });
+});
+
+describe('payments.retrieve', () => {
+  it('GET /payments/:reference encodé, réponse rendue telle quelle', async () => {
+    const { payments, transport } = setup([{ status: 200, body: SUCCEEDED_GNF }], {
+      apiKey: PROD_KEY,
+      keyEnvironment: 'production',
+    });
+    const payment = await payments.retrieve('pay_0d9ace5b 62eb');
+    expect(transport.requests[0]?.method).toBe('GET');
+    expect(transport.requests[0]?.url).toBe(
+      'https://api.passerelle.abecedaire.tg/payments/pay_0d9ace5b%2062eb',
+    );
+    expect(JSON.stringify(payment)).toBe(JSON.stringify(SUCCEEDED_GNF));
+  });
+
+  it('référence invalide : refusée avant envoi', async () => {
+    const { payments, transport } = setup([]);
+    const error = await rejectionOf(payments.retrieve('../admin'));
+    expect(error).toBeInstanceOf(PasserelleValidationError);
+    expect(transport.requests).toHaveLength(0);
+  });
+
+  it('GET relancé sur 503', async () => {
+    const { payments, transport } = setup([{ status: 503 }, { status: 200, body: PENDING }]);
+    await payments.retrieve('pay_1');
+    expect(transport.requests).toHaveLength(2);
+  });
+
+  it('avertit d une incohérence de mode', async () => {
+    const { payments, sdkWarnings } = setup([{ status: 200, body: PENDING }], {
+      apiKey: PROD_KEY,
+      keyEnvironment: 'production',
+    });
+    await payments.retrieve('pay_1');
+    expect(sdkWarnings).toHaveLength(1);
+  });
+});
+
+describe('payments.simulate', () => {
+  it('clé sandbox : POST /payments/:reference/simulate avec outcome', async () => {
+    const { payments, transport } = setup([{ status: 200, body: PENDING }]);
+    await payments.simulate('pay_1', { outcome: 'succeeded' });
+    expect(transport.requests[0]?.method).toBe('POST');
+    expect(transport.requests[0]?.url).toBe(
+      'https://api.passerelle.abecedaire.tg/payments/pay_1/simulate',
+    );
+    expect(transport.requests[0]?.body).toBe('{"outcome":"succeeded"}');
+    expect(transport.requests[0]?.headers['authorization']).toBeDefined();
+  });
+
+  it('clé de production : refusé avant envoi', async () => {
+    const { payments, transport } = setup([], { apiKey: PROD_KEY, keyEnvironment: 'production' });
+    const error = await rejectionOf(payments.simulate('pay_1', { outcome: 'failed' }));
+    expect(error).toBeInstanceOf(PasserelleValidationError);
+    expect((error as Error).message).toContain('allowProductionKey');
+    expect(transport.requests).toHaveLength(0);
+  });
+
+  it('clé de production avec allowProductionKey : envoyé', async () => {
+    const { payments, transport } = setup([{ status: 200, body: PENDING }], {
+      apiKey: PROD_KEY,
+      keyEnvironment: 'production',
+    });
+    await payments.simulate('pay_1', { outcome: 'expired' }, { allowProductionKey: true });
+    expect(transport.requests).toHaveLength(1);
+  });
+
+  it('outcome invalide : refusé avant envoi', async () => {
+    const { payments, transport } = setup([]);
+    const error = await rejectionOf(
+      payments.simulate('pay_1', { outcome: 'paid' } as unknown as { outcome: 'succeeded' }),
+    );
+    expect((error as PasserelleValidationError).issues[0]?.field).toBe('outcome');
+    expect(transport.requests).toHaveLength(0);
+  });
+
+  it('params non objet : refusé', async () => {
+    const { payments } = setup([]);
+    const error = await rejectionOf(
+      payments.simulate('pay_1', null as unknown as { outcome: 'succeeded' }),
+    );
+    expect(error).toBeInstanceOf(PasserelleValidationError);
+  });
+
+  it('jamais relancé automatiquement', async () => {
+    const { payments, transport } = setup([{ status: 503 }, { status: 200, body: PENDING }]);
+    const error = await rejectionOf(payments.simulate('pay_1', { outcome: 'succeeded' }));
+    expect(error).toBeInstanceOf(InternalServerError);
+    expect(transport.requests).toHaveLength(1);
+  });
+});

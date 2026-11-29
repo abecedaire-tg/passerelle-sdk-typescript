@@ -5,6 +5,7 @@ export type { PasserelleSummary } from './client';
 export type { PasserelleOptions } from './core/config';
 export type { LogLevelSetting, Logger, PasserelleWarning } from './core/logger';
 export type { Health } from './resources/health';
+export type { Payments, SimulateOptions } from './resources/payments';
 export type * from './types';
 export { APIPromise } from './core/api-promise';
 export type { APIResponse, ResponseMeta } from './core/api-promise';
