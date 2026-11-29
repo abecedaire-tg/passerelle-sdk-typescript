@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BASE_URL, detectBrowser, resolveConfig } from '../../../src/core/config';
+import {
+  DEFAULT_BASE_URL,
+  detectBrowser,
+  readProcessEnv,
+  resolveConfig,
+} from '../../../src/core/config';
 import type { PasserelleOptions } from '../../../src/core/config';
 import { PasserelleConfigError } from '../../../src/core/errors';
 
@@ -193,5 +198,16 @@ describe('resolveConfig : navigateur', () => {
     expect(resolve({ apiKey: KEY, dangerouslyAllowBrowser: true }, NO_ENV, browser).isBrowser).toBe(
       true,
     );
+  });
+});
+
+describe('readProcessEnv', () => {
+  it('lit process.env, ou rend un objet vide sans process (runtime edge)', () => {
+    expect(readProcessEnv({ process: { env: { PASSERELLE_API_KEY: KEY } } })).toEqual({
+      PASSERELLE_API_KEY: KEY,
+    });
+    expect(readProcessEnv({ process: {} })).toEqual({});
+    expect(readProcessEnv({})).toEqual({});
+    expect(readProcessEnv()).toBe(process.env);
   });
 });

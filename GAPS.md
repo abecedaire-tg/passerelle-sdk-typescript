@@ -154,3 +154,11 @@ Une entrée n'est close qu'après confirmation écrite de l'équipe Passerelle.
 - **Risque** : type faux si plusieurs devises sont renvoyées.
 - **Question** : forme exacte de la réponse ?
 - **Statut** : ouvert.
+
+## GAP-19 : réponse de `POST /merchants/me/environment/otp/request`
+
+- **Contexte** : le guide « Mode sandbox » montre l'appel, sans réponse ni schéma.
+- **Hypothèse retenue** : réponse typée `unknown`, rendue telle quelle.
+- **Risque** : aucun, le marchand n'a besoin que du succès de l'appel.
+- **Question** : schéma de la réponse ?
+- **Statut** : ouvert.

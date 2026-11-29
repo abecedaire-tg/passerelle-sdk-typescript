@@ -152,3 +152,20 @@ export function checkIntegerRange(
     issues.push({ field, message: `entier entre ${min} et ${max}` });
   }
 }
+
+export const ENVIRONMENTS: readonly string[] = ['production', 'sandbox'];
+export const GATEWAY_CODES: readonly string[] = ['PAYGATE_GLOBAL', 'MONEYFUSION', 'KKIAPAY'];
+export const PAYMENT_METHODS: readonly string[] = ['CARD', 'MOBILE_MONEY'];
+
+/**
+ * Doc (Référence, filtres from/to) : date ISO 8601. Une chaîne est transmise telle quelle :
+ * seules les valeurs non interprétables sont refusées, le serveur tranche le reste.
+ */
+export function checkOptionalDate(issues: ValidationIssue[], field: string, value: unknown): void {
+  if (value === undefined) return;
+  const valid =
+    value instanceof Date
+      ? !Number.isNaN(value.getTime())
+      : typeof value === 'string' && !Number.isNaN(Date.parse(value));
+  if (!valid) issues.push({ field, message: 'date ISO 8601 ou objet Date valide attendu' });
+}

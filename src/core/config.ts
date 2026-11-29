@@ -74,8 +74,8 @@ const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::
 const BROWSER_MESSAGE =
   "Le SDK Passerelle ne s'utilise que côté serveur : la clé API est secrète. Créez le paiement sur votre serveur, puis redirigez le client vers redirectUrl. Pour passer outre en connaissance de cause : dangerouslyAllowBrowser: true.";
 
-function readProcessEnv(): Env {
-  return (globalThis as { process?: { env?: Env } }).process?.env ?? {};
+export function readProcessEnv(scope: unknown = globalThis): Env {
+  return (scope as { process?: { env?: Env } }).process?.env ?? {};
 }
 
 export function detectBrowser(global: unknown): boolean {

@@ -1,0 +1,17 @@
+{
+  "items": [
+    {
+      "id": "...",
+      "periodStart": "2026-08-01T00:00:00.000Z",
+      "periodEnd": "2026-08-31T00:00:00.000Z",
+      "totalAmount": "9800.00",
+      "currency": "XOF",
+      "status": "PAID",
+      "createdAt": "...",
+      "updatedAt": "..."
+    }
+  ],
+  "total": 3,
+  "page": 1,
+  "limit": 20
+}
