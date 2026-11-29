@@ -1,5 +1,7 @@
 # @abecedaire/passerelle-sdk
 
+🇫🇷 Français | [🇬🇧 English](./README.en.md)
+
 Le client TypeScript officiel de l'API [Passerelle](https://docs.passerelle.abecedaire.tg) : encaissez par mobile money et carte en Afrique de l'Ouest avec une seule API.
 
 ```ts
