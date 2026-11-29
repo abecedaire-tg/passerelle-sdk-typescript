@@ -11,17 +11,13 @@ import {
   shouldValidate,
 } from '../core/validation';
 import type { Payment, PaymentCreateParams, PaymentSimulateParams } from '../types/payment';
-import { warnOnInsecureUrls, warnOnLivemodeMismatch } from './guards';
+import { assertSandboxKey, warnOnInsecureUrls, warnOnLivemodeMismatch } from './guards';
+import type { SandboxOnlyOptions } from './guards';
 
 const SIMULATION_OUTCOMES: readonly string[] = ['succeeded', 'failed', 'expired'];
 
-export interface SimulateOptions extends RequestOptions {
-  /**
-   * Autorise l'appel avec une clé de production, pour un compte encore en sandbox.
-   * Par défaut, simulate exige une clé sandbox.
-   */
-  allowProductionKey?: boolean | undefined;
-}
+/** Options de `payments.simulate`. */
+export type SimulateOptions = SandboxOnlyOptions;
 
 export function validatePaymentCreate(params: unknown): ValidationIssue[] {
   if (!isPlainObject(params)) return [{ field: 'params', message: 'objet attendu' }];
@@ -116,15 +112,7 @@ export class Payments {
     options?: SimulateOptions,
   ): Promise<APIResponse<Payment>> {
     const path = `/payments/${pathParam('reference', reference)}/simulate`;
-    if (this.#ctx.keyEnvironment === 'production' && options?.allowProductionKey !== true) {
-      throw new PasserelleValidationError([
-        {
-          field: 'apiKey',
-          message:
-            'simulate exige une clé sandbox (sk_sandbox_…). Compte encore en sandbox avec la clé de production : passez { allowProductionKey: true }',
-        },
-      ]);
-    }
+    assertSandboxKey(this.#ctx, options, 'simulate');
     const outcome = isPlainObject(params) ? params.outcome : undefined;
     // Doc (Mode sandbox) : « outcome vaut succeeded, failed ou expired ».
     if (shouldValidate(this.#ctx, options) && !SIMULATION_OUTCOMES.includes(outcome as string)) {

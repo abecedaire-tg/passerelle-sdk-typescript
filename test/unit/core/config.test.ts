@@ -169,6 +169,12 @@ describe('resolveConfig : autres options', () => {
     });
     expect(Object.isFrozen(config.defaultHeaders)).toBe(true);
   });
+
+  it('logger non objet', () => {
+    expect(
+      configError(() => resolve({ apiKey: KEY, logger: 'console' as never })).message,
+    ).toContain('logger : objet avec debug, info, warn et error');
+  });
 });
 
 describe('resolveConfig : navigateur', () => {

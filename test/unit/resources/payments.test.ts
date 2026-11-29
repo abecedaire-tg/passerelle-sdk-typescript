@@ -216,6 +216,24 @@ describe('payments.create : avertissements', () => {
     await payments.create(VALID);
     expect(sdkWarnings).toEqual([]);
   });
+
+  it('params non objet avec validation: false : envoyé tel quel, sans avertissement', async () => {
+    const { payments, transport, sdkWarnings } = setup([{ status: 400 }]);
+    await rejectionOf(
+      payments.create(null as unknown as PaymentCreateParams, { validation: false }),
+    );
+    expect(transport.requests[0]?.body).toBe('null');
+    expect(sdkWarnings).toEqual([]);
+  });
+
+  it('réponse 2xx sans corps : aucun avertissement de mode', async () => {
+    const { payments, sdkWarnings } = setup([{ status: 200 }], {
+      apiKey: PROD_KEY,
+      keyEnvironment: 'production',
+    });
+    expect(await payments.retrieve('pay_1')).toBeUndefined();
+    expect(sdkWarnings).toEqual([]);
+  });
 });
 
 describe('payments.retrieve', () => {

@@ -140,3 +140,15 @@ export function checkPaymentRouting(
     }
   }
 }
+
+export function checkIntegerRange(
+  issues: ValidationIssue[],
+  field: string,
+  value: unknown,
+  min: number,
+  max: number,
+): void {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    issues.push({ field, message: `entier entre ${min} et ${max}` });
+  }
+}

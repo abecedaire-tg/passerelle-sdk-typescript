@@ -9,6 +9,7 @@ import { sleep } from './core/retry';
 import { selectTransport } from './core/transport';
 import { Health } from './resources/health';
 import { Payments } from './resources/payments';
+import { Subscriptions } from './resources/subscriptions';
 
 const BROWSER_WARNING =
   'dangerouslyAllowBrowser est activé : la clé API est lisible par tout visiteur de la page. Créez les paiements côté serveur et redirigez le client vers redirectUrl.';
@@ -34,6 +35,7 @@ export class Passerelle {
   readonly keyEnvironment: KeyEnvironment;
   readonly baseUrl: string;
   readonly payments: Payments;
+  readonly subscriptions: Subscriptions;
   readonly health: Health;
 
   readonly #options: Readonly<PasserelleOptions>;
@@ -75,6 +77,7 @@ export class Passerelle {
     this.#options = Object.freeze({ ...options, apiKey: config.apiKey });
     this.#maskedKey = maskApiKey(config.apiKey);
     this.payments = new Payments(context);
+    this.subscriptions = new Subscriptions(context);
     this.health = new Health(context);
 
     if (config.isBrowser) warn({ message: BROWSER_WARNING, source: 'sdk' });

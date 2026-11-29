@@ -169,4 +169,15 @@ describe('Passerelle', () => {
     expect(JSON.stringify(logger.all)).toContain('dangerouslyAllowBrowser');
     expect(sentInit(fetch).headers['user-agent']).toBeUndefined();
   });
+
+  it('avertissement du SDK (incohérence livemode) : onWarning avec source sdk', async () => {
+    const onWarning = vi.fn();
+    const fetch = jsonFetch({ reference: 'pay_1', status: 'pending', livemode: false });
+    const client = new Passerelle({ apiKey: PROD_KEY, fetch, onWarning });
+    await client.payments.retrieve('pay_1');
+    expect(onWarning).toHaveBeenCalledWith({
+      message: expect.stringContaining('livemode: false') as unknown,
+      source: 'sdk',
+    });
+  });
 });

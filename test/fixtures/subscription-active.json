@@ -1,0 +1,66 @@
+{
+  "reference": "sub_3f0c9a52-7d1e-4a55-9b1e-0f6f5f0f7a11",
+  "status": "active",
+  "sandbox": false,
+  "livemode": true,
+  "customer": {
+    "name": "Jane Doe",
+    "phone": "+22890123456",
+    "email": "jane.doe@example.com"
+  },
+  "description": "Téléphone — paiement en 6 fois",
+  "metadata": {
+    "orderId": "cmd_42"
+  },
+  "country": "TG",
+  "currency": "XOF",
+  "paymentMethod": "MOBILE_MONEY",
+  "transactionType": "REDIRECT_LINK",
+  "installment": {
+    "amount": 5000,
+    "intervalDays": 30,
+    "count": 6
+  },
+  "reminders": {
+    "email": true,
+    "sms": false
+  },
+  "totalAmount": 30000,
+  "paidAmount": 5000,
+  "remainingAmount": 25000,
+  "paidCount": 1,
+  "overdueCount": 0,
+  "nextInstallment": {
+    "sequence": 2,
+    "amount": 5000,
+    "status": "scheduled",
+    "dueDate": "2026-11-01T10:02:30.000Z"
+  },
+  "installments": [
+    {
+      "sequence": 1,
+      "amount": 5000,
+      "status": "paid",
+      "dueDate": "2026-10-02T10:00:00.000Z",
+      "paidAt": "2026-10-02T10:02:30.000Z",
+      "payment": {
+        "reference": "pay_0d9ace5b-...",
+        "status": "succeeded",
+        "...": "..."
+      }
+    },
+    {
+      "sequence": 2,
+      "amount": 5000,
+      "status": "scheduled",
+      "dueDate": "2026-11-01T10:02:30.000Z",
+      "paidAt": null,
+      "payment": null
+    }
+  ],
+  "createdAt": "2026-10-02T10:00:00.000Z",
+  "activatedAt": "2026-10-02T10:02:30.000Z",
+  "completedAt": null,
+  "cancelledAt": null,
+  "updatedAt": "2026-10-02T10:02:30.000Z"
+}
