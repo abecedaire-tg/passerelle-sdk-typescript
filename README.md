@@ -1,59 +1,77 @@
 # @abecedaire/passerelle-sdk
 
-Client TypeScript officiel de l'API [Passerelle](https://docs.passerelle.abecedaire.tg), orchestrateur de paiement temps réel pour l'Afrique de l'Ouest.
+Le client TypeScript officiel de l'API [Passerelle](https://docs.passerelle.abecedaire.tg) : encaissez par mobile money et carte en Afrique de l'Ouest avec une seule API.
 
-- **Zéro dépendance runtime** : surface d'attaque minimale pour un paquet qui manipule des clés de paiement.
-- **Node.js 14.18 et plus**, ESM et CJS, types inclus.
-- **Sûr par défaut** : retries uniquement quand ils ne peuvent pas créer de doublon, clé API jamais journalisée, webhooks vérifiés en temps constant.
+```ts
+import { Passerelle, getTrustedRedirectUrl } from '@abecedaire/passerelle-sdk';
+
+const passerelle = new Passerelle({ apiKey: process.env.PASSERELLE_API_KEY });
+
+const payment = await passerelle.payments.create({
+  amount: 1000,
+  customerName: 'Jane Doe',
+  customerPhone: '+22890123456',
+});
+
+res.redirect(getTrustedRedirectUrl(payment)); // votre client paie, c'est tout
+```
+
+## Pourquoi ce SDK
+
+|                                  |                                                                                                                                  |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Zéro dépendance**              | Rien d'autre que Node.js dans votre `node_modules` : surface d'attaque minimale pour un paquet qui manipule des clés de paiement |
+| **Node.js 14.18 et plus**        | ESM et CJS, types TypeScript inclus, aucune mise à jour forcée de votre serveur                                                  |
+| **Pas de double paiement**       | Une coupure réseau ne crée jamais un second paiement : les retries réutilisent la même clé d'idempotence                         |
+| **Webhooks sûrs**                | Signature vérifiée en temps constant, rotation de secrets, règles de fusion pour les événements en désordre                      |
+| **Vérification avant livraison** | `assertPaid` compare statut, mode réel, référence, montant et devise à ce que **vous** avez stocké                               |
+| **Clé protégée**                 | Jamais journalisée, jamais dans une erreur, jamais dans `JSON.stringify(client)`                                                 |
+| **Types fidèles**                | Nullabilité exacte, unions sur le statut, aucun champ de l'API modifié ou arrondi                                                |
 
 > Ce SDK s'utilise **côté serveur uniquement**. Votre clé API est secrète : ne la placez jamais dans une page web, une application mobile ou un dépôt public.
-
-## Sommaire
-
-1. [Installation](#installation)
-2. [Démarrage en 5 minutes](#démarrage-en-5-minutes)
-3. [Clés : sandbox et production](#clés--sandbox-et-production)
-4. [Paiements](#paiements)
-5. [Idempotence](#idempotence)
-6. [Webhooks](#webhooks)
-7. [Persistance concurrente](#persistance-concurrente)
-8. [Souscriptions](#souscriptions)
-9. [Transactions, règlements, solde](#transactions-règlements-solde)
-10. [Gestion des erreurs](#gestion-des-erreurs)
-11. [Retries, timeouts, rate limit, configuration](#retries-timeouts-rate-limit-configuration)
-12. [Tester en sandbox](#tester-en-sandbox)
-13. [Risques résiduels et parades](#risques-résiduels-et-parades)
-14. [Checklist de mise en production](#checklist-de-mise-en-production)
-15. [Runtimes alternatifs](#runtimes-alternatifs)
-16. [FAQ](#faq)
 
 ## Installation
 
 ```bash
 npm install @abecedaire/passerelle-sdk
-# ou
-pnpm add @abecedaire/passerelle-sdk
-yarn add @abecedaire/passerelle-sdk
+# ou : pnpm add @abecedaire/passerelle-sdk   /   yarn add @abecedaire/passerelle-sdk
 ```
 
-Versions supportées : Node.js **14.18 et plus** (18 et plus recommandé). Sur Node 14 à 17, le SDK utilise `node:https` à la place de `fetch`.
+Node.js **14.18 et plus** (18 et plus recommandé). Deux points d'entrée :
 
-Deux points d'entrée :
+| Import                                | Contenu                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| `@abecedaire/passerelle-sdk`          | Client, types, erreurs, helpers de vérification de paiement                      |
+| `@abecedaire/passerelle-sdk/webhooks` | Signature, types d'événements, règles de fusion. Ne charge jamais le client HTTP |
 
-| Import                                | Contenu                                                                                          |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `@abecedaire/passerelle-sdk`          | Client, types, erreurs, helpers de vérification de paiement                                      |
-| `@abecedaire/passerelle-sdk/webhooks` | Vérification de signature, types d'événements, règles de fusion. Ne charge jamais le client HTTP |
+## Je veux...
+
+| Je veux                                            | Aller à                                                                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Encaisser un premier paiement                      | [Démarrage en 5 minutes](#démarrage-en-5-minutes)                                                            |
+| Tester sans argent réel                            | [Tester en sandbox](#tester-en-sandbox)                                                                      |
+| Recevoir et vérifier les notifications             | [Webhooks](#webhooks)                                                                                        |
+| Ne jamais livrer deux fois ni sur un faux paiement | [Persistance concurrente](#persistance-concurrente) et [Vérifier avant de livrer](#vérifier-avant-de-livrer) |
+| Faire payer en plusieurs fois                      | [Souscriptions](#souscriptions)                                                                              |
+| Comprendre une erreur                              | [Gestion des erreurs](#gestion-des-erreurs)                                                                  |
+| Passer en production                               | [Checklist de mise en production](#checklist-de-mise-en-production)                                          |
+| Copier un exemple complet                          | [Exemples exécutables](#exemples-exécutables)                                                                |
 
 ## Démarrage en 5 minutes
 
+**1. Récupérez votre clé sandbox** dans le tableau de bord (Paramètres, Développeurs) et mettez-la dans l'environnement :
+
+```bash
+export PASSERELLE_API_KEY=sk_sandbox_...
+```
+
+**2. Créez un paiement et redirigez votre client :**
+
 ```ts
-import { Passerelle } from '@abecedaire/passerelle-sdk';
+import { Passerelle, getTrustedRedirectUrl } from '@abecedaire/passerelle-sdk';
 
-// La clé est lue depuis PASSERELLE_API_KEY si apiKey est absent.
-const passerelle = new Passerelle({ apiKey: process.env.PASSERELLE_API_KEY });
+const passerelle = new Passerelle(); // lit PASSERELLE_API_KEY
 
-// 1. Créer le paiement sur votre serveur.
 const payment = await passerelle.payments.create(
   {
     amount: 1000,
@@ -62,17 +80,66 @@ const payment = await passerelle.payments.create(
     returnUrl: 'https://votre-site.example/retour',
     metadata: { orderId: 'cmd_42' },
   },
-  { idempotencyKey: 'order-42-attempt-1' },
+  { idempotencyKey: 'order-42-attempt-1' }, // une clé par tentative de paiement
 );
 
-// 2. Stocker payment.reference chez vous, puis rediriger le client.
+// Stockez payment.reference chez vous, puis :
 res.redirect(getTrustedRedirectUrl(payment));
-
-// 3. Plus tard, relire le statut côté serveur.
-const current = await passerelle.payments.retrieve(payment.reference);
 ```
 
-`getTrustedRedirectUrl` s'importe depuis `@abecedaire/passerelle-sdk`.
+**3. En sandbox, résolvez le paiement vous-même** (un paiement simulé ne se résout jamais seul) :
+
+```ts
+await passerelle.payments.simulate(payment.reference, { outcome: 'succeeded' });
+```
+
+**4. Vérifiez côté serveur avant de livrer :**
+
+```ts
+import { assertPaid } from '@abecedaire/passerelle-sdk';
+
+const paid = await passerelle.payments.retrieve(payment.reference);
+assertPaid(paid, {
+  livemode: false, // true en production
+  reference: payment.reference,
+  amount: 1000, // vos valeurs stockées, jamais celles d'un formulaire
+  currency: 'XOF',
+});
+// Ici seulement : livrer.
+```
+
+**5. Branchez les webhooks** pour être notifié sans interroger l'API : voir [Webhooks](#webhooks).
+
+## Exemples exécutables
+
+Le dossier [`examples/`](./examples) contient des scripts complets, tous en sandbox :
+
+| Exemple                                                                                                                                                                                                                            | Ce qu'il montre                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| [`create-payment.ts`](./examples/create-payment.ts)                                                                                                                                                                                | Création, redirection, simulation, vérification avant livraison |
+| [`ussd-prompt.ts`](./examples/ussd-prompt.ts)                                                                                                                                                                                      | Prompt USSD sans lien de redirection                            |
+| [`wait-for-final.ts`](./examples/wait-for-final.ts)                                                                                                                                                                                | Attendre le résultat (scripts, cas sans webhook)                |
+| [`subscription.ts`](./examples/subscription.ts)                                                                                                                                                                                    | Paiement échelonné                                              |
+| [`list-transactions.ts`](./examples/list-transactions.ts)                                                                                                                                                                          | Historique et statistiques                                      |
+| [`webhook-express.ts`](./examples/webhook-express.ts), [`webhook-fastify.ts`](./examples/webhook-fastify.ts), [`webhook-nextjs/route.ts`](./examples/webhook-nextjs/route.ts), [`webhook-nestjs.ts`](./examples/webhook-nestjs.ts) | Webhooks complets pour chaque framework                         |
+| [`lib/handle-webhook.ts`](./examples/lib/handle-webhook.ts)                                                                                                                                                                        | Le traitement de référence d'un webhook, à copier               |
+
+## Sommaire
+
+1. [Clés : sandbox et production](#clés--sandbox-et-production)
+2. [Paiements](#paiements)
+3. [Idempotence](#idempotence)
+4. [Webhooks](#webhooks)
+5. [Persistance concurrente](#persistance-concurrente)
+6. [Souscriptions](#souscriptions)
+7. [Transactions, règlements, solde](#transactions-règlements-solde)
+8. [Gestion des erreurs](#gestion-des-erreurs)
+9. [Retries, timeouts, rate limit, configuration](#retries-timeouts-rate-limit-configuration)
+10. [Tester en sandbox](#tester-en-sandbox)
+11. [Risques résiduels et parades](#risques-résiduels-et-parades)
+12. [Checklist de mise en production](#checklist-de-mise-en-production)
+13. [Runtimes alternatifs](#runtimes-alternatifs)
+14. [FAQ](#faq)
 
 ## Clés : sandbox et production
 
@@ -205,6 +272,8 @@ const event = constructWebhookEvent({
 - `secret` accepte un tableau : utile pour une **rotation** sans interruption (`[nouveau, ancien]`).
 - La comparaison est en temps constant. Si le corps est déjà parsé, l'erreur vous oriente vers `express.raw`.
 - Sans signature configurée, aucune vérification n'est possible. `parseUnverifiedWebhook` existe pour le développement local et émet un avertissement en production : ne l'utilisez pas en production.
+
+Les quatre exemples ci-dessous sont complets et exécutables dans [`examples/`](./examples), avec le traitement de référence dans [`examples/lib/handle-webhook.ts`](./examples/lib/handle-webhook.ts).
 
 ### Express
 

@@ -28,6 +28,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:coverage
       - run: npm run build
+      - name: Typecheck des exemples
+        run: |
+          cd examples
+          npm install
+          npm run typecheck
       - run: npm run check:package
       - uses: actions/upload-artifact@v4
         with:
