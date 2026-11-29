@@ -2,6 +2,8 @@ export { VERSION } from './core/version';
 
 export { APIPromise } from './core/api-promise';
 export type { APIResponse, ResponseMeta } from './core/api-promise';
+export { Page, PagePromise } from './core/pagination';
+export type { PaginationParams } from './core/pagination';
 export type { RateLimitInfo } from './core/headers';
 export type {
   AppInfo,
