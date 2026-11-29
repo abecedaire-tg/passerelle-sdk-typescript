@@ -17,9 +17,9 @@ const MESSAGES: Readonly<Record<WebhookVerificationFailure, string>> = {
   malformed_signature:
     'En-tête X-Passerelle-Signature mal formé (format attendu : sha256=<hex>) : webhook rejeté.',
   parsed_body:
-    "Le corps du webhook a déjà été parsé : la signature se calcule sur le corps brut. Avec Express, utilisez express.raw({ type: 'application/json' }) et non express.json().",
+    "Corps du webhook absent ou déjà parsé : la signature se calcule sur le corps brut. Avec Express, utilisez express.raw({ type: 'application/json' }) et non express.json().",
   signature_mismatch: 'Signature du webhook invalide : webhook rejeté.',
-  invalid_json: 'Corps du webhook correctement signé mais JSON invalide.',
+  invalid_json: "Corps du webhook illisible : JSON invalide ou autre chose qu'un objet.",
 };
 
 export class WebhookSignatureVerificationError extends PasserelleError {

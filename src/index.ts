@@ -65,3 +65,10 @@ export type {
 } from './core/errors';
 
 export type { KeyEnvironment } from './core/key';
+
+export type {
+  PaymentWebhook,
+  SubscriptionEventType,
+  SubscriptionWebhookEvent,
+  WebhookEvent,
+} from './webhooks/events';
