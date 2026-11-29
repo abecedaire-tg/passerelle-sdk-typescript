@@ -11,6 +11,17 @@ export type { Subscriptions } from './resources/subscriptions';
 export type { MerchantEnvironment, Merchants } from './resources/merchants';
 export type { Settlements } from './resources/settlements';
 export type { Transactions } from './resources/transactions';
+export {
+  assertLivePaid,
+  assertPaid,
+  getTrustedRedirectUrl,
+  isLivePaid,
+} from './helpers/payment-guards';
+export type {
+  LivePaymentExpectation,
+  PaymentExpectation,
+  TrustedRedirectOptions,
+} from './helpers/payment-guards';
 export type * from './types';
 export { APIPromise } from './core/api-promise';
 export type { APIResponse, ResponseMeta } from './core/api-promise';

@@ -10,7 +10,7 @@ export const CURRENCIES: readonly string[] = ['XOF', 'GNF'];
 export const PAYMENT_METHOD_INPUTS: readonly string[] = ['MOBILE_MONEY', 'CARD', 'ALL'];
 export const TRANSACTION_TYPES: readonly string[] = ['REDIRECT_LINK', 'USSD_PROMPT'];
 
-// Seul contrôle autorisé sur le numéro (ADR 0001) : attraper l'oubli d'indicatif avant l'appel.
+// Seul contrôle autorisé sur le numéro : attraper l'oubli d'indicatif avant l'appel.
 const INTERNATIONAL_PHONE = /^\+\d{8,15}$/;
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
