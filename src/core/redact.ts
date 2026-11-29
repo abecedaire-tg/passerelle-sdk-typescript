@@ -66,9 +66,13 @@ export function maskEmail(email: string): string {
   return at < 1 ? '***' : `${email.charAt(0)}***${email.slice(at)}`;
 }
 
-/** Masque toute clé API et tout jeton Bearer présents dans un texte. */
-export function redactString(text: string): string {
-  return text
+/** Masque toute clé API, tout jeton Bearer et chaque secret exact fourni (≥ 8 caractères). */
+export function redactString(text: string, secrets: readonly string[] = []): string {
+  let out = text;
+  for (const secret of secrets) {
+    if (secret.length >= 8) out = out.split(secret).join(maskApiKey(secret));
+  }
+  return out
     .replace(BEARER_PATTERN, 'Bearer ****')
     .replace(API_KEY_PATTERN, (match) => maskApiKey(match));
 }
@@ -80,19 +84,26 @@ export function truncate(text: string, max: number = DEFAULT_EXCERPT): string {
 }
 
 /** Copie profonde masquée d'une valeur JSON (clés sensibles, téléphones, emails, clés API). */
-export function redactValue(value: unknown): unknown {
-  return redactInner(value, 0, new WeakSet());
+export function redactValue(value: unknown, secrets: readonly string[] = []): unknown {
+  return redactInner(value, 0, new WeakSet(), secrets);
 }
 
-function redactInner(value: unknown, depth: number, ancestors: WeakSet<object>): unknown {
-  if (typeof value === 'string') return redactString(value);
+function redactInner(
+  value: unknown,
+  depth: number,
+  ancestors: WeakSet<object>,
+  secrets: readonly string[],
+): unknown {
+  if (typeof value === 'string') return redactString(value, secrets);
   if (typeof value !== 'object' || value === null) return value;
   if (ancestors.has(value)) return '[Circular]';
   if (depth >= MAX_DEPTH) return '[Truncated]';
 
   if (Array.isArray(value)) {
     ancestors.add(value);
-    const out = (value as unknown[]).map((item) => redactInner(item, depth + 1, ancestors));
+    const out = (value as unknown[]).map((item) =>
+      redactInner(item, depth + 1, ancestors, secrets),
+    );
     ancestors.delete(value);
     return out;
   }
@@ -107,7 +118,7 @@ function redactInner(value: unknown, depth: number, ancestors: WeakSet<object>):
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
     // defineProperty : une clé `__proto__` issue de JSON.parse ne doit pas changer le prototype.
     Object.defineProperty(out, key, {
-      value: redactEntry(key, item, depth, ancestors),
+      value: redactEntry(key, item, depth, ancestors, secrets),
       enumerable: true,
       writable: true,
       configurable: true,
@@ -122,12 +133,13 @@ function redactEntry(
   item: unknown,
   depth: number,
   ancestors: WeakSet<object>,
+  secrets: readonly string[],
 ): unknown {
   const normalized = normalizeKey(key);
   if (isSecretKey(normalized)) return REDACTED;
   if (typeof item === 'string' && PHONE_KEYS.has(normalized)) return maskPhone(item);
   if (typeof item === 'string' && EMAIL_KEYS.has(normalized)) return maskEmail(item);
-  return redactInner(item, depth + 1, ancestors);
+  return redactInner(item, depth + 1, ancestors, secrets);
 }
 
 /** En-têtes HTTP masqués, noms en minuscules. `Authorization` garde la clé masquée. */

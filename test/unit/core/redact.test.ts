@@ -184,6 +184,13 @@ describe('redactValue', () => {
       paymentStatusUrl: 'https://passerelle.abecedaire.tg/pay/1',
     });
   });
+
+  it('masque la valeur exacte des secrets fournis, quel que soit leur alphabet', () => {
+    const odd = 'sk_live+abc/def=ghijklmnop';
+    expect(redactString(`clé ${odd} et court`, [odd, 'court'])).toBe('clé sk_****mnop et court');
+    expect(redactValue({ note: `x ${odd}` }, [odd])).toEqual({ note: 'x sk_****mnop' });
+    expect(JSON.stringify(redactValue({ note: odd }, [odd]))).not.toContain('def=ghij');
+  });
 });
 
 describe('redactHeaders', () => {

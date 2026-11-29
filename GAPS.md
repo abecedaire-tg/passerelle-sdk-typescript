@@ -61,13 +61,11 @@ Une entrée n'est close qu'après confirmation écrite de l'équipe Passerelle.
 - **Question** : schéma de la réponse ?
 - **Statut** : ouvert.
 
-## GAP-07 : identifiant de requête pour le support
+## GAP-08 : corps de `subscription.installment_failed`
 
-- **Contexte** : aucun `X-Request-Id` documenté.
-- **Hypothèse retenue** : `meta.requestId` lit `x-request-id` s'il est présent, sinon `undefined`.
-- **Risque** : diagnostic support plus difficile.
-- **Question** : un identifiant de requête est-il renvoyé, et sous quel nom ?
-- **Statut** : ouvert.
+- **Contexte** : le guide Souscriptions indique que le corps « porte aussi `installment` (numéro de l'échéance) et `payment` (l'objet Paiement concerné) ».
+- **Décision** : champs `installment` et `payment` au premier niveau, à côté de `event` et `subscription`.
+- **Statut** : clos (documenté).
 
 ## GAP-08 : corps de `subscription.installment_failed`
 
@@ -131,4 +129,28 @@ Une entrée n'est close qu'après confirmation écrite de l'équipe Passerelle.
 - **Hypothèse retenue** : validation limitée au préfixe et à l'absence d'espace ; masquage sur `[A-Za-z0-9_-]`, complété par le masquage exact de la clé du client.
 - **Risque** : masquage partiel d'une clé contenant d'autres caractères dans un texte libre.
 - **Question** : alphabet exact des clés ?
+- **Statut** : ouvert.
+
+## GAP-16 : schéma des éléments de `GET /transactions`
+
+- **Contexte** : la Référence décrit `items` comme `object[]` sans détail.
+- **Hypothèse retenue** : mêmes champs que `GET /transactions/:reference`, sans les payloads bruts (`TransactionSummary`).
+- **Risque** : type inexact sur certains champs.
+- **Question** : schéma exact d'un élément de liste ?
+- **Statut** : ouvert.
+
+## GAP-17 : sous-objets de `GET /transactions/stats`
+
+- **Contexte** : `byGateway`, `byCountry`, `byOperator`, `byPaymentMethod`, `daily` et `statusCounts` sont décrits sans schéma.
+- **Hypothèse retenue** : typés `Record<string, unknown>`, sans interprétation.
+- **Risque** : aucune autocomplétion sur ces champs.
+- **Question** : schéma de chaque sous-objet ?
+- **Statut** : ouvert.
+
+## GAP-18 : `GET /merchants/me/balance`, objet ou liste par devise
+
+- **Contexte** : le titre annonce un solde « par devise », le schéma montre un objet unique.
+- **Hypothèse retenue** : objet unique, comme le schéma.
+- **Risque** : type faux si plusieurs devises sont renvoyées.
+- **Question** : forme exacte de la réponse ?
 - **Statut** : ouvert.
