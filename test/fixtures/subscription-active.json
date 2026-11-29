@@ -8,7 +8,7 @@
     "phone": "+22890123456",
     "email": "jane.doe@example.com"
   },
-  "description": "Téléphone — paiement en 6 fois",
+  "description": "Téléphone - paiement en 6 fois",
   "metadata": {
     "orderId": "cmd_42"
   },

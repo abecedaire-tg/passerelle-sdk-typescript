@@ -4,7 +4,7 @@
   "description": "Client TypeScript officiel de l'API Passerelle, orchestrateur de paiement temps réel pour l'Afrique de l'Ouest.",
   "license": "MIT",
   "author": "Darrylwin",
-  "homepage": "https://docs.passerelle.abecedaire-tg",
+  "homepage": "https://docs.passerelle.abecedaire.tg",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/abecedaire-tg/passerelle-sdk-typescript.git"
