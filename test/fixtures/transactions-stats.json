@@ -1,0 +1,85 @@
+{
+  "from": null,
+  "to": null,
+  "totalCount": 185,
+  "totalVolume": "2222222215948.53",
+  "successRate": 0.11764705882352941,
+  "byGateway": [
+    {
+      "gatewayCode": "PAYGATE_GLOBAL",
+      "count": 145,
+      "volume": "2222222135000.48",
+      "successRate": 0.1323529411764706
+    },
+    {
+      "gatewayCode": "FEDAPAY",
+      "count": 21,
+      "volume": "16000.05",
+      "successRate": 0
+    }
+  ],
+  "statusCounts": {
+    "succeeded": 18,
+    "failed": 135,
+    "pending": 16,
+    "expired": 16
+  },
+  "succeededVolume": "18000.00",
+  "netVolume": "17370.00",
+  "byCountry": [
+    {
+      "key": "TG",
+      "count": 158,
+      "succeededCount": 18,
+      "succeededVolume": "18000.00"
+    },
+    {
+      "key": "BJ",
+      "count": 12,
+      "succeededCount": 0,
+      "succeededVolume": "0.00"
+    }
+  ],
+  "byOperator": [
+    {
+      "key": "TMONEY",
+      "count": 134,
+      "succeededCount": 18,
+      "succeededVolume": "18000.00"
+    },
+    {
+      "key": "UNKNOWN",
+      "count": 17,
+      "succeededCount": 0,
+      "succeededVolume": "0.00"
+    }
+  ],
+  "byPaymentMethod": [
+    {
+      "key": "MOBILE_MONEY",
+      "count": 177,
+      "succeededCount": 18,
+      "succeededVolume": "18000.00"
+    },
+    {
+      "key": "UNKNOWN",
+      "count": 4,
+      "succeededCount": 0,
+      "succeededVolume": "0.00"
+    }
+  ],
+  "daily": [
+    {
+      "date": "2026-11-29",
+      "count": 92,
+      "succeededCount": 7,
+      "succeededVolume": "7000.00"
+    },
+    {
+      "date": "2026-12-01",
+      "count": 59,
+      "succeededCount": 8,
+      "succeededVolume": "8000.00"
+    }
+  ]
+}

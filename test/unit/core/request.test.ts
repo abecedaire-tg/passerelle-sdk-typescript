@@ -284,12 +284,12 @@ describe('executeRequest : résultat agrégé des tentatives', () => {
     expect((error as PasserelleConnectionError).requestOutcome).toBe('unknown');
   });
 
-  it('503 sur création puis refus : not_sent (requête refusée non conservée)', async () => {
+  it('503 sur création puis refus : unknown', async () => {
     const transport = fakeTransport([{ status: 503 }, refused(), refused()]);
     const error = await rejectionOf(
       executeRequest(createTestContext(transport).ctx, createPayment),
     );
-    expect((error as PasserelleConnectionError).requestOutcome).toBe('not_sent');
+    expect((error as PasserelleConnectionError).requestOutcome).toBe('unknown');
   });
 
   it('503 sur une écriture forcée puis refus : unknown', async () => {
@@ -331,13 +331,13 @@ describe('executeRequest : résultat agrégé des tentatives', () => {
     expect((error as PasserelleAbortError).idempotencyKey).toMatch(SDK_KEY);
   });
 
-  it('annulation pendant l attente d un 429 : not_sent', async () => {
+  it('annulation pendant l attente d un 429 : unknown', async () => {
     const transport = fakeTransport([{ status: 429 }]);
     const { ctx } = createTestContext(transport, {
       sleep: () => Promise.reject(new TransportFailure('aborted', 'not_sent')),
     });
     const error = await rejectionOf(executeRequest(ctx, getPayment));
-    expect((error as PasserelleAbortError).requestOutcome).toBe('not_sent');
+    expect((error as PasserelleAbortError).requestOutcome).toBe('unknown');
   });
 
   it('erreur inattendue du transport : traitée comme une erreur réseau', async () => {

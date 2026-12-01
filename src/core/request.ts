@@ -518,11 +518,9 @@ export async function executeRequest<T>(
       response.status === 429 ? parseRetryAfter(response.headers, ctx.now()) : undefined;
 
     if (isRetryableStatus(response.status) && attempt <= maxRetries) {
-      // 429 : non traité. 503 sur une création : doc idempotence, une requête refusée n'est pas
-      // conservée. Tout autre 5xx : l'API ou un intermédiaire a pu traiter la requête.
-      const notProcessed =
-        response.status === 429 || (response.status === 503 && spec.idempotent === true);
-      if (!notProcessed) outcomeUnknown = true;
+      // Aucune réponse retentée ne prouve que l'API n'a rien traité : le résultat reste inconnu.
+      // La reprise avec la même clé (ou une relecture) est toujours sûre.
+      outcomeUnknown = true;
       await pause(
         ctx,
         retryAfterMs ?? backoffDelay(attempt - 1, ctx.random),

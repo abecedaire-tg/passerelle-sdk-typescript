@@ -428,7 +428,7 @@ if (decision.reason === 'late_success') {
 }
 ```
 
-Rules, in order: no state (`initial`), `succeeded` is terminal, late success (`late_success`), a non-final state never replaces a final one (`regression`), otherwise the API's `updatedAt` decides (`newer` or `stale`). Only API information is used, never your clock. When in doubt, the arbiter is `payments.retrieve()`. `shouldApplySubscriptionUpdate` does the same for subscriptions (`completed` and `cancelled` are terminal).
+Rules, in order: no state (`initial`), `succeeded` is terminal, a success is applied even with an older `updatedAt` (`late_success` after a failure or expiry), a lower-ranked state never replaces a higher-ranked one (`regression`), otherwise the API's `updatedAt` decides between two states of the same rank (`newer` or `stale`). Ranks: `pending` < `failed` and `expired` < `succeeded`. Only API information is used, never your clock. When in doubt, the arbiter is `payments.retrieve()`. `shouldApplySubscriptionUpdate` does the same for subscriptions (`completed` and `cancelled` are terminal).
 
 ### 2. Apply: atomic conditional update
 
@@ -436,10 +436,18 @@ The function is pure: it **does not solve concurrency in your database**. Never 
 
 ```sql
 UPDATE payments
-   SET status = $1, api_updated_at = $2
+   SET status = $1::text, api_updated_at = $2
  WHERE reference = $3
-   AND status <> 'succeeded'                         -- succeeded never changes
-   AND (api_updated_at IS NULL OR api_updated_at < $2);
+   AND status <> 'succeeded'                          -- succeeded never changes
+   AND (
+     CASE $1::text WHEN 'succeeded' THEN 2 WHEN 'pending' THEN 0 ELSE 1 END
+       > CASE status WHEN 'succeeded' THEN 2 WHEN 'pending' THEN 0 ELSE 1 END
+     OR (
+       CASE $1::text WHEN 'succeeded' THEN 2 WHEN 'pending' THEN 0 ELSE 1 END
+         = CASE status WHEN 'succeeded' THEN 2 WHEN 'pending' THEN 0 ELSE 1 END
+       AND (api_updated_at IS NULL OR api_updated_at < $2)
+     )
+   );
 -- 0 rows updated: stale event or duplicate, nothing to do.
 ```
 

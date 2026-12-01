@@ -142,6 +142,7 @@ export class Subscriptions {
 
   /**
    * Liste paginée, sans le détail des échéances. Filtre `status` en MAJUSCULES.
+   * Exige la clé de production : la clé sandbox répond 403.
    * @example
    * for await (const sub of passerelle.subscriptions.list({ overdue: true })) { … }
    */

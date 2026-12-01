@@ -4,52 +4,16 @@ import type { RequestContext } from '../../../src/core/request';
 import { Transactions } from '../../../src/resources/transactions';
 import type { TransactionListParams } from '../../../src/types/transaction';
 import { rejectionOf } from '../helpers/signal';
+import { loadFixture } from '../helpers/fixtures';
 import { PROD_KEY, createTestContext, fakeTransport } from '../helpers/transport';
 import type { FakeStep } from '../helpers/transport';
 
 const BASE = 'https://api.passerelle.abecedaire.tg';
 const PROD: Partial<RequestContext> = { apiKey: PROD_KEY, keyEnvironment: 'production' };
 
-// Construit depuis les exemples du schéma de la Référence (la doc ne donne pas d'objet complet).
-const DETAIL = {
-  reference: 'pay_0d9ace5b-62eb-4a5b-8869-b66c9b62eb6c',
-  publicCode: '48213907561234',
-  isSandbox: false,
-  country: 'TG',
-  paymentMethod: 'MOBILE_MONEY',
-  operator: 'TMONEY',
-  gatewayCode: 'PAYGATE_GLOBAL',
-  status: 'SUCCEEDED',
-  amount: '1000.00',
-  merchantNetAmount: '980.00',
-  currency: 'XOF',
-  requestedAmount: null,
-  requestedCurrency: null,
-  exchangeRate: null,
-  createdAt: '2026-08-15T09:58:00.000Z',
-  updatedAt: '2026-08-15T10:00:00.000Z',
-  merchantWebhookAttempts: 1,
-  merchantWebhookLastError: null,
-  rawRequestPayload: { amount: 1000 },
-  rawResponsePayload: { status: 'OK' },
-  paymentDetails: { completedAt: '2026-08-15T10:00:00.000Z', aggregatorReference: 'agg_1' },
-  failureReason: null,
-};
-const STATS = {
-  from: '2026-11-01T00:00:00Z',
-  to: null,
-  totalCount: 10,
-  totalVolume: '5000.00',
-  successRate: 0.9,
-  byGateway: [],
-  statusCounts: {},
-  succeededVolume: '4500.00',
-  netVolume: '4390.00',
-  byCountry: [],
-  byOperator: [],
-  byPaymentMethod: [],
-  daily: [],
-};
+const DETAIL = loadFixture('transaction-detail') as { reference: string };
+const LIST = loadFixture('transactions-list');
+const STATS = loadFixture('transactions-stats');
 
 function setup(steps: FakeStep[], overrides: Partial<RequestContext> = PROD) {
   const transport = fakeTransport(steps);
@@ -59,9 +23,7 @@ function setup(steps: FakeStep[], overrides: Partial<RequestContext> = PROD) {
 
 describe('transactions.list', () => {
   it('filtres en query : Date en ISO, chaîne transmise telle quelle', async () => {
-    const { transactions, transport } = setup([
-      { status: 200, body: { items: [DETAIL], total: 1, page: 1, limit: 50 } },
-    ]);
+    const { transactions, transport } = setup([{ status: 200, body: LIST }]);
     const page = await transactions.list({
       status: 'SUCCEEDED',
       gatewayCode: 'PAYGATE_GLOBAL',
@@ -76,7 +38,8 @@ describe('transactions.list', () => {
     expect(transport.requests[0]?.url).toBe(
       `${BASE}/transactions?status=SUCCEEDED&gatewayCode=PAYGATE_GLOBAL&environment=production&country=TG&paymentMethod=MOBILE_MONEY&q=48213907561234&from=2026-11-01T00%3A00%3A00.000Z&to=2026-11-30T23%3A59%3A59Z&limit=50`,
     );
-    expect(page.data[0]?.amount).toBe('1000.00');
+    expect(page.data[0]?.amount).toBe('1000');
+    expect(page.data[1]?.merchantNetAmount).toBe('965');
   });
 
   it.each([
@@ -120,7 +83,7 @@ describe('transactions.retrieve', () => {
     const detail = await transactions.retrieve(DETAIL.reference);
     expect(transport.requests[0]?.url).toBe(`${BASE}/transactions/${DETAIL.reference}`);
     expect(JSON.stringify(detail)).toBe(JSON.stringify(DETAIL));
-    expect(typeof detail.merchantNetAmount).toBe('string');
+    expect(detail.merchantNetAmount).toBeNull();
   });
 
   it('référence invalide refusée', async () => {
@@ -149,7 +112,8 @@ describe('transactions.stats', () => {
     expect(transport.requests[0]?.url).toBe(
       `${BASE}/transactions/stats?environment=production&from=2026-11-01T00%3A00%3A00Z`,
     );
-    expect(stats.netVolume).toBe('4390.00');
+    expect(stats.netVolume).toBe('17370.00');
+    expect(stats.statusCounts.succeeded).toBe(18);
   });
 
   it('sans paramètre', async () => {

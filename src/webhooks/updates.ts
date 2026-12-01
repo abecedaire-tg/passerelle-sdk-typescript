@@ -29,7 +29,7 @@ export interface SubscriptionUpdateState {
   readonly updatedAt: string;
 }
 
-export type SubscriptionUpdateReason = 'initial' | 'terminal' | 'newer' | 'stale';
+export type SubscriptionUpdateReason = 'initial' | 'terminal' | 'regression' | 'newer' | 'stale';
 
 export interface SubscriptionUpdateDecision {
   readonly apply: boolean;
@@ -62,19 +62,34 @@ function isNewer(current: string, incoming: string): boolean {
   return toTime('incoming.updatedAt', incoming) > toTime('current.updatedAt', current);
 }
 
+/** pending < failed et expired < succeeded. */
+function paymentRank(status: PaymentStatus): number {
+  if (status === 'pending') return 0;
+  return status === 'succeeded' ? 2 : 1;
+}
+
+/** pending < active < completed et cancelled. */
+function subscriptionRank(status: SubscriptionStatus): number {
+  if (status === 'pending') return 0;
+  return status === 'active' ? 1 : 2;
+}
+
 /**
  * Décide si une mise à jour de paiement (réponse de `create`, `retrieve`, `waitForFinal` ou
  * webhook) doit remplacer l'état connu. Fonction pure : ne mute rien, ne lit aucune horloge.
  *
- * Règles, dans cet ordre :
+ * Le résultat ne dépend d'aucun ordre d'arrivée ni d'aucune propriété de `updatedAt`, sauf pour
+ * départager deux états du même rang, qui n'engagent jamais d'argent. Règles, dans cet ordre :
  * 1. `current` absent : `initial` ;
  * 2. références différentes : lève ;
- * 3. `current` est `succeeded` : `terminal`, ne change plus (doc Webhooks) ;
- * 4. `incoming` est `succeeded` et `current` est `failed` ou `expired` : `late_success`,
- *    à traiter distinctement (la commande a pu être annulée ou relancée entre-temps) ;
- * 5. `incoming` non final alors que `current` est final : `regression` ;
- * 6. `incoming.updatedAt` strictement postérieur : `newer` ;
- * 7. sinon : `stale`.
+ * 3. `current` est `succeeded` : `terminal`, ne change plus ;
+ * 4. `incoming` est `succeeded` : appliqué, même avec un `updatedAt` antérieur. `late_success`
+ *    si `current` était `failed` ou `expired` (la commande a pu être annulée ou relancée
+ *    entre-temps), `newer` si `current` était `pending` ;
+ * 5. rang de `incoming` inférieur à celui de `current` : `regression` (un état non final ne
+ *    remplace jamais un état final) ;
+ * 6. rang supérieur : `newer` ;
+ * 7. même rang : `updatedAt` strictement postérieur `newer`, sinon `stale`.
  *
  * Ce helper ne règle PAS la concurrence en base : appliquez le résultat par une mise à jour
  * conditionnelle atomique (voir README, « Persistance concurrente »). En cas de doute,
@@ -89,22 +104,22 @@ export function shouldApplyPaymentUpdate(
   if (current === undefined || current === null) return decision(true, 'initial');
   assertSameReference(current.reference, incoming.reference);
   if (current.status === 'succeeded') return decision(false, 'terminal');
-  if (
-    incoming.status === 'succeeded' &&
-    (current.status === 'failed' || current.status === 'expired')
-  ) {
-    return decision(true, 'late_success');
+  if (incoming.status === 'succeeded') {
+    return decision(true, current.status === 'pending' ? 'newer' : 'late_success');
   }
-  if (!incoming.isFinal && current.isFinal) return decision(false, 'regression');
+  const currentRank = paymentRank(current.status);
+  const incomingRank = paymentRank(incoming.status);
+  if (incomingRank < currentRank) return decision(false, 'regression');
+  if (incomingRank > currentRank) return decision(true, 'newer');
   return isNewer(current.updatedAt, incoming.updatedAt)
     ? decision(true, 'newer')
     : decision(false, 'stale');
 }
 
 /**
- * Équivalent pour les souscriptions : `completed` et `cancelled` sont terminaux, sinon seul
- * `updatedAt` (fourni par l'API) départage. Même contrat que `shouldApplyPaymentUpdate`.
- * Se repose sur GAP-13 (`updatedAt` strictement croissant à chaque changement).
+ * Équivalent pour les souscriptions : `completed` et `cancelled` sont terminaux, un statut de
+ * rang inférieur ne remplace jamais un statut de rang supérieur, et seul `updatedAt` départage
+ * deux statuts du même rang. Même contrat que `shouldApplyPaymentUpdate`.
  */
 export function shouldApplySubscriptionUpdate(
   current: SubscriptionUpdateState | null | undefined,
@@ -115,6 +130,10 @@ export function shouldApplySubscriptionUpdate(
   if (current.status === 'completed' || current.status === 'cancelled') {
     return decision(false, 'terminal');
   }
+  const currentRank = subscriptionRank(current.status);
+  const incomingRank = subscriptionRank(incoming.status);
+  if (incomingRank < currentRank) return decision(false, 'regression');
+  if (incomingRank > currentRank) return decision(true, 'newer');
   return isNewer(current.updatedAt, incoming.updatedAt)
     ? decision(true, 'newer')
     : decision(false, 'stale');

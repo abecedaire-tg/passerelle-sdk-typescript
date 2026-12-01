@@ -385,12 +385,14 @@ export class ConflictError extends PasserelleAPIError {
 }
 
 /**
- * 409 sur une requête portant une clé d'idempotence. Deux causes documentées :
- * - même clé, contenu différent : erreur côté intégration, une nouvelle requête demande une nouvelle clé ;
- * - même clé, première requête encore en cours : attendre quelques secondes et renvoyer avec la même clé.
+ * 409 sur une requête portant une clé d'idempotence. Deux causes observées, distinguées par le
+ * seul texte de `messages` (le corps n'a que `message`, `error` et `statusCode`, aucun code) :
+ * - « ... déjà servi pour une requête au contenu différent » : erreur côté intégration, une
+ *   nouvelle requête demande une nouvelle clé ;
+ * - « ... en cours de traitement. Réessayez dans quelques secondes » : renvoyer avec la même clé.
  *
- * L'API ne fournit pas de code machine pour les distinguer (GAP-04) : le SDK ne devine pas
- * et ne relance jamais automatiquement.
+ * Aucun code machine n'existant, le SDK ne parse pas ces textes (leur stabilité n'est pas
+ * garantie) et ne relance jamais automatiquement : lisez `messages`.
  *
  * @see https://docs.passerelle.abecedaire.tg/guides/idempotence
  */
@@ -415,8 +417,9 @@ export class RateLimitError extends PasserelleAPIError {
 }
 
 /**
- * 503 sur une création : aucun partenaire éligible n'a réussi. Doc idempotence : une requête
- * refusée (503) n'est pas conservée, la renvoyer avec la même clé est sûr.
+ * 503 sur une création : aucun partenaire éligible n'a réussi. Renvoyer la requête avec la
+ * même clé est toujours sûr.
+ * Une requête refusée (503) n'est pas conservée, la renvoyer avec la même clé est sûr.
  */
 export class NoGatewayAvailableError extends PasserelleAPIError {
   static override get errorName(): string {

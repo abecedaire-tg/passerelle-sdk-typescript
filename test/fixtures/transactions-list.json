@@ -1,0 +1,51 @@
+{
+  "items": [
+    {
+      "reference": "pay_00000000-0000-4000-8000-000000000001",
+      "publicCode": "99000000000001",
+      "isSandbox": true,
+      "country": "TG",
+      "paymentMethod": "MOBILE_MONEY",
+      "operator": "TMONEY",
+      "gatewayCode": "PAYGATE_GLOBAL",
+      "status": "PENDING",
+      "amount": "1000",
+      "merchantNetAmount": null,
+      "currency": "XOF",
+      "requestedAmount": null,
+      "requestedCurrency": null,
+      "exchangeRate": null,
+      "customerName": "Jane Doe",
+      "customerPhone": "+22890123456",
+      "source": "DIRECT",
+      "paymentLinkTitle": null,
+      "createdAt": "2026-12-01T14:48:34.816Z",
+      "updatedAt": "2026-12-01T14:48:34.872Z"
+    },
+    {
+      "reference": "pay_00000000-0000-4000-8000-000000000002",
+      "publicCode": "99000000000002",
+      "isSandbox": true,
+      "country": "TG",
+      "paymentMethod": "MOBILE_MONEY",
+      "operator": "TMONEY",
+      "gatewayCode": "PAYGATE_GLOBAL",
+      "status": "SUCCEEDED",
+      "amount": "1000",
+      "merchantNetAmount": "965",
+      "currency": "XOF",
+      "requestedAmount": null,
+      "requestedCurrency": null,
+      "exchangeRate": null,
+      "customerName": "Jane Doe",
+      "customerPhone": "+22890123456",
+      "source": "DIRECT",
+      "paymentLinkTitle": null,
+      "createdAt": "2026-12-01T08:20:30.406Z",
+      "updatedAt": "2026-12-01T08:20:36.050Z"
+    }
+  ],
+  "total": 185,
+  "page": 1,
+  "limit": 2
+}

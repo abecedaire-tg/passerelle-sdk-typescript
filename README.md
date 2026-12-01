@@ -428,7 +428,7 @@ if (decision.reason === 'late_success') {
 }
 ```
 
-Règles, dans l'ordre : état absent (`initial`), `succeeded` terminal, succès tardif (`late_success`), un état non final ne remplace jamais un état final (`regression`), sinon le `updatedAt` **de l'API** départage (`newer` ou `stale`). Seules des informations de l'API sont utilisées, jamais votre horloge. En cas de doute, l'arbitre est `payments.retrieve()`. `shouldApplySubscriptionUpdate` fait de même pour les souscriptions (`completed` et `cancelled` terminaux).
+Règles, dans l'ordre : état absent (`initial`), `succeeded` terminal, succès appliqué même avec un `updatedAt` plus ancien (`late_success` après un échec ou une expiration), un état de rang inférieur ne remplace jamais un état de rang supérieur (`regression`), sinon le `updatedAt` **de l'API** départage deux états du même rang (`newer` ou `stale`). Rangs : `pending` < `failed` et `expired` < `succeeded`. Seules des informations de l'API sont utilisées, jamais votre horloge. En cas de doute, l'arbitre est `payments.retrieve()`. `shouldApplySubscriptionUpdate` fait de même pour les souscriptions (`completed` et `cancelled` terminaux).
 
 ### 2. Appliquer : mise à jour conditionnelle atomique
 
@@ -436,10 +436,18 @@ La fonction est pure : elle **ne règle pas la concurrence en base**. N'écrivez
 
 ```sql
 UPDATE payments
-   SET status = $1, api_updated_at = $2
+   SET status = $1::text, api_updated_at = $2
  WHERE reference = $3
-   AND status <> 'succeeded'                         -- succeeded ne change plus
-   AND (api_updated_at IS NULL OR api_updated_at < $2);
+   AND status <> 'succeeded'                          -- succeeded ne change plus
+   AND (
+     CASE $1::text WHEN 'succeeded' THEN 2 WHEN 'pending' THEN 0 ELSE 1 END
+       > CASE status WHEN 'succeeded' THEN 2 WHEN 'pending' THEN 0 ELSE 1 END
+     OR (
+       CASE $1::text WHEN 'succeeded' THEN 2 WHEN 'pending' THEN 0 ELSE 1 END
+         = CASE status WHEN 'succeeded' THEN 2 WHEN 'pending' THEN 0 ELSE 1 END
+       AND (api_updated_at IS NULL OR api_updated_at < $2)
+     )
+   );
 -- 0 ligne modifiée : événement périmé ou doublon, rien à faire.
 ```
 

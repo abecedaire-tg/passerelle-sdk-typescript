@@ -30,7 +30,8 @@ export class MerchantEnvironment {
     this.#ctx = ctx;
   }
 
-  /** Envoie un code de confirmation à l'email du compte (valable 10 minutes). Réponse non documentée (GAP-19). */
+  /** Envoie un code de confirmation à l'email du compte (valable 10 minutes).
+   * Le corps de la réponse n'est pas documenté : il est rendu tel quel, sans typage */
   requestOtp(options?: RequestOptions): APIPromise<unknown> {
     return new APIPromise(
       executeRequest<unknown>(
@@ -45,7 +46,8 @@ export class MerchantEnvironment {
    * Opération sensible : `isSandboxMode: false` fait passer le compte en production,
    * avec de l'argent réel. `400` si l'inscription n'est pas terminée, `401` si le code est
    * invalide ou expiré. En cas de résultat inconnu, relisez l'état avant toute nouvelle action.
-   * Réponse non documentée (GAP-06).
+   * Le corps de la réponse n'est pas documenté : il est rendu tel quel, sans typage. Relisez
+   * `merchants.retrieve()` (`isSandboxMode`) pour connaître l'état du compte.
    */
   update(params: EnvironmentUpdateParams, options?: RequestOptions): APIPromise<unknown> {
     return new APIPromise(this.#update(params, options));

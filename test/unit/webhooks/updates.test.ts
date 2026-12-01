@@ -58,7 +58,7 @@ function expectedPayment(
       if (incoming === 'pending') return { apply: false, reason: 'regression' };
       return byTime;
     case 'pending':
-      return byTime;
+      return incoming === 'pending' ? byTime : { apply: true, reason: 'newer' };
   }
 }
 
@@ -146,6 +146,17 @@ describe('shouldApplyPaymentUpdate', () => {
     expect(current).toEqual(pay('pending', 0));
     expect(incoming).toEqual(pay('failed', 5));
   });
+
+  it('succeeded s applique sur pending même avec un updatedAt plus ancien', () => {
+    expect(shouldApplyPaymentUpdate(pay('pending', 9000), pay('succeeded', 1000))).toEqual({
+      apply: true,
+      reason: 'newer',
+    });
+    expect(shouldApplyPaymentUpdate(pay('pending', 9000), pay('failed', 1000))).toEqual({
+      apply: true,
+      reason: 'newer',
+    });
+  });
 });
 
 describe('shouldApplyPaymentUpdate : matrice exhaustive (4 x 4 x 3)', () => {
@@ -198,7 +209,7 @@ function at<T>(items: readonly T[], index: number): T {
 }
 
 /**
- * Chronologie cohérente avec GAP-13 : updatedAt strictement croissant à chaque changement,
+ * Chronologie réaliste : updatedAt croissant à chaque changement,
  * des pending d'abord, puis 0 à 2 états finals non réussis, puis éventuellement succeeded.
  */
 function timeline(rand: () => number): {
@@ -289,8 +300,14 @@ describe('shouldApplySubscriptionUpdate', () => {
             sub(current, CURRENT_AT),
             sub(incoming, OFFSETS[relation]),
           );
+          const rank = (s: SubscriptionStatus): number =>
+            s === 'pending' ? 0 : s === 'active' ? 1 : 2;
           if (current === 'completed' || current === 'cancelled') {
             expect(result).toEqual({ apply: false, reason: 'terminal' });
+          } else if (rank(incoming) < rank(current)) {
+            expect(result).toEqual({ apply: false, reason: 'regression' });
+          } else if (rank(incoming) > rank(current)) {
+            expect(result).toEqual({ apply: true, reason: 'newer' });
           } else if (relation === 'newer') {
             expect(result).toEqual({ apply: true, reason: 'newer' });
           } else {
@@ -301,9 +318,10 @@ describe('shouldApplySubscriptionUpdate', () => {
     }
   }
 
-  it('updatedAt illisible : lève ; terminal tranche sans lire la date', () => {
+  it('updatedAt illisible : lève seulement pour deux statuts du même rang', () => {
     const broken: SubscriptionUpdateState = { ...sub('active', 0), updatedAt: 'bientôt' };
-    expect(() => shouldApplySubscriptionUpdate(sub('pending', 0), broken)).toThrow(/ISO 8601/);
+    expect(() => shouldApplySubscriptionUpdate(sub('active', 0), broken)).toThrow(/ISO 8601/);
+    expect(shouldApplySubscriptionUpdate(sub('pending', 0), broken).reason).toBe('newer');
     expect(shouldApplySubscriptionUpdate(sub('completed', 0), broken).reason).toBe('terminal');
   });
 

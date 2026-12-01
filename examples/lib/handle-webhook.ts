@@ -44,8 +44,8 @@ async function handle(passerelle: Passerelle, event: WebhookEvent): Promise<void
     return;
   }
 
-  // 5. Décider, puis appliquer. En SQL : UPDATE ... WHERE status <> 'succeeded' AND
-  // (api_updated_at IS NULL OR api_updated_at < $nouveau). Ici, aucun await entre la
+  // 5. Décider, puis appliquer. En SQL : UPDATE conditionnel sur le rang du statut puis sur
+  // api_updated_at (voir le README, « Persistance concurrente »). Ici, aucun await entre la
   // décision et l'écriture, donc l'opération est atomique dans ce processus.
   const decision = shouldApplyPaymentUpdate(order.payment, event);
   if (!decision.apply) {
