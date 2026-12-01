@@ -1,0 +1,21 @@
+{
+  "reference": "99000000000028",
+  "status": "succeeded",
+  "amount": "1000",
+  "currency": "XOF",
+  "merchantName": "Marchand Fictif",
+  "createdAt": "2026-11-30T20:05:50.532Z",
+  "updatedAt": "2026-11-30T20:05:53.682Z",
+  "isSandbox": true,
+  "country": "TG",
+  "ussdPrompt": {
+    "phone": "+228 •••• 3456",
+    "operator": "TMONEY",
+    "promptsSent": 1,
+    "promptsLeft": 5,
+    "promptEnded": false,
+    "canSend": false,
+    "retryAt": null,
+    "relaunchUntil": null
+  }
+}

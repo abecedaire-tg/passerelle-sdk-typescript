@@ -1,7 +1,7 @@
 import { passerelle } from './lib/client';
 
 // Un prompt USSD s'affiche directement sur le téléphone du client, sans lien à ouvrir.
-// Au Togo, l'opérateur est déduit du numéro. Hors Togo, `operator` est requis, par exemple :
+// L'API déduit l'opérateur du numéro ; passez `operator` pour le forcer, par exemple :
 //   { country: 'BJ', customerPhone: '+22997000000', operator: 'MTN', ... }
 const payment = await passerelle.payments.create({
   amount: 1000,
@@ -17,7 +17,7 @@ console.log('Statut :', payment.status);
 console.log('Page pour renvoyer le prompt :', payment.redirectUrl);
 
 // Sandbox : aucun prompt n'est envoyé, on résout le paiement soi-même.
-await passerelle.payments.simulate(payment.reference, { outcome: 'succeeded' });
+await passerelle.payments.simulate(payment, { outcome: 'succeeded' });
 const final = await passerelle.payments.retrieve(payment.reference);
 console.log('Statut final :', final.status, '| isFinal :', final.isFinal);
 

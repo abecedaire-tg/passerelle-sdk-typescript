@@ -9,7 +9,7 @@ const payment = await passerelle.payments.create({
 
 // Sandbox : on simule la validation du client au bout de 5 secondes.
 setTimeout(() => {
-  passerelle.payments.simulate(payment.reference, { outcome: 'succeeded' }).catch(console.error);
+  passerelle.payments.simulate(payment, { outcome: 'succeeded' }).catch(console.error);
 }, 5000);
 
 try {

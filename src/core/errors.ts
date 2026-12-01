@@ -449,13 +449,6 @@ export interface CreateAPIErrorInput {
   retryAfterMs?: number | undefined;
 }
 
-// Doc (Authentification, « Ce que permet la clé sandbox ») : seules les routes paiements,
-// souscriptions et /mcp sont accessibles, toute autre route répond 403.
-const SANDBOX_KEY_ROUTES: readonly string[] = ['/payments', '/subscriptions', '/mcp'];
-
-const SANDBOX_HINT =
-  'La clé sandbox ne permet que les routes paiements et souscriptions : utilisez la clé de production pour /transactions, /settlements, /merchants et /health.';
-
 // Doc (Souscriptions, « Activer les souscriptions ») : tant que ce n'est pas fait, POST /subscriptions répond 403.
 const SUBSCRIPTIONS_HINT =
   'Les souscriptions sont peut-être désactivées : activez-les avec subscriptions.updateSettings({ enabled: true }).';
@@ -469,18 +462,9 @@ function isCreation(method: string, path: string): boolean {
   return method === 'POST' && (path === '/payments' || path === '/subscriptions');
 }
 
-function hintFor(
-  keyEnvironment: KeyEnvironment,
-  status: number,
-  method: string,
-  path: string,
-): string | undefined {
+function hintFor(status: number, method: string, path: string): string | undefined {
   if (status !== 403) return undefined;
-  if (method === 'POST' && path === '/subscriptions') return SUBSCRIPTIONS_HINT;
-  const allowed = SANDBOX_KEY_ROUTES.some(
-    (route) => path === route || path.startsWith(`${route}/`),
-  );
-  return keyEnvironment === 'sandbox' && !allowed ? SANDBOX_HINT : undefined;
+  return method === 'POST' && path === '/subscriptions' ? SUBSCRIPTIONS_HINT : undefined;
 }
 
 // Doc (Authentification, « Format d'erreur ») : `message` est une chaîne ou un tableau de chaînes.
@@ -529,7 +513,7 @@ export function createAPIError(input: CreateAPIErrorInput): PasserelleAPIError {
     idempotencyKey: input.idempotencyKey,
     headers: redactHeaders(input.headers),
     rawBody: rawBodyOf(input),
-    hint: hintFor(input.keyEnvironment, status, method, path),
+    hint: hintFor(status, method, path),
     retryAfterMs: input.retryAfterMs,
   };
 

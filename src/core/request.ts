@@ -97,6 +97,8 @@ export interface RequestSpec {
   readonly body?: unknown;
   /** true pour POST /payments et POST /subscriptions : en-tête Idempotency-Key accepté. */
   readonly idempotent?: boolean | undefined;
+  /** false : aucune authentification envoyée (route publique, ex. simulate). Défaut : true. */
+  readonly authenticated?: boolean | undefined;
 }
 
 // Doc (Idempotence et Authentification) : ces deux en-têtes sont gérés par le SDK seul.
@@ -221,6 +223,7 @@ function buildHeaders(
   options: RequestOptions,
   idempotencyKey: string | undefined,
   hasBody: boolean,
+  authenticated: boolean,
 ): Record<string, string> {
   const headers: Record<string, string> = {};
   const assign = (source: Readonly<Record<string, string>>): void => {
@@ -233,7 +236,7 @@ function buildHeaders(
   if (ctx.userAgent !== undefined) headers['user-agent'] = ctx.userAgent;
   if (idempotencyKey !== undefined) headers['idempotency-key'] = idempotencyKey;
   // En dernier : rien ne peut remplacer l'authentification.
-  headers['authorization'] = `Bearer ${ctx.apiKey}`;
+  if (authenticated) headers['authorization'] = `Bearer ${ctx.apiKey}`;
   return headers;
 }
 
@@ -341,7 +344,8 @@ function buildSuccess<T>(
     data: data as T,
     meta: Object.freeze({
       status: response.status,
-      requestId: response.headers['x-request-id'],
+      // L'API n'envoie pas x-request-id : l'identifiant observé est celui de son hébergeur.
+      requestId: response.headers['x-request-id'] ?? response.headers['x-railway-request-id'],
       idempotencyKey: attempt.idempotencyKey,
       idempotentReplayed: response.headers['idempotent-replayed'] === 'true',
       warnings,
@@ -425,7 +429,13 @@ export async function executeRequest<T>(
       : undefined;
   const body = serializeBody(spec.body);
   const url = `${ctx.baseUrl}${path}${serializeQuery(spec.query)}`;
-  const headers = buildHeaders(ctx, options, idempotencyKey, body !== undefined);
+  const headers = buildHeaders(
+    ctx,
+    options,
+    idempotencyKey,
+    body !== undefined,
+    spec.authenticated !== false,
+  );
   const timeoutMs = options.timeoutMs ?? ctx.timeoutMs;
   const retryable =
     method === 'GET' ||

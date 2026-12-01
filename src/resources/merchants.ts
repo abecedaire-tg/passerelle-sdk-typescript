@@ -79,7 +79,7 @@ export class Merchants {
 
   /**
    * Profil du compte. Contient `webhookSigningSecret` : ne jamais le journaliser
-   * ni le renvoyer à un navigateur. Schéma partiel (GAP-03).
+   * ni le renvoyer à un navigateur. Les champs observés sont typés, les autres restent en `unknown`.
    */
   retrieve(options?: RequestOptions): APIPromise<Merchant> {
     return new APIPromise(

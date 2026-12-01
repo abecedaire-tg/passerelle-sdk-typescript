@@ -29,7 +29,7 @@ order.paymentReference = reference;
 console.log('Lien de paiement :', getTrustedRedirectUrl(payment));
 
 // --- Sandbox uniquement : un paiement simulé ne se résout jamais seul. ---
-await passerelle.payments.simulate(reference, { outcome: 'succeeded' });
+await passerelle.payments.simulate(payment, { outcome: 'succeeded' });
 
 // Avant de livrer : relire côté serveur et comparer à vos valeurs stockées.
 const paid = await passerelle.payments.retrieve(reference);

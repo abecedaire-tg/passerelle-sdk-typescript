@@ -92,7 +92,7 @@ res.redirect(getTrustedRedirectUrl(payment));
 **3. In sandbox, resolve the payment yourself** (a simulated payment never resolves on its own):
 
 ```ts
-await passerelle.payments.simulate(payment.reference, { outcome: 'succeeded' });
+await passerelle.payments.simulate(payment, { outcome: 'succeeded' });
 ```
 
 **4. Verify on the server before delivering:**
@@ -186,12 +186,12 @@ const payment = await passerelle.payments.create({
   customerName: 'Jane Doe',
   customerPhone: '+22890123456',
   transactionType: 'USSD_PROMPT',
-  operator: 'T-Money', // required outside Togo, inferred in Togo
+  operator: 'T-Money', // optional: the API infers it from the number
 });
 ```
 
 - Mobile money only: `USSD_PROMPT` with `CARD` or `ALL` is rejected before sending.
-- At most 6 prompts per payment. The retry delay (5 minutes today) is set by Passerelle and may change: do not hard-code it, rely on the webhook or on `isFinal`.
+- At most 6 prompts per payment. The retry delay is set by Passerelle and may change: do not hard-code it, rely on the webhook or on `isFinal`.
 - `redirectUrl` leads to the Passerelle page that lets the customer resend the prompt.
 
 ### Guinea-Conakry (GNF)
@@ -623,12 +623,12 @@ Client-side validations only block invariants written in the documentation (amou
 - **A sandbox `pending` payment never resolves on its own.** Resolve it:
 
 ```ts
-await passerelle.payments.simulate(payment.reference, { outcome: 'succeeded' });
+await passerelle.payments.simulate(payment, { outcome: 'succeeded' });
 // 'succeeded' | 'failed' | 'expired'
 ```
 
 - For a subscription: `passerelle.subscriptions.sandboxAdvance(reference)` makes the next installment payable right away.
-- `simulate` and `sandboxAdvance` require a sandbox key, unless `{ allowProductionKey: true }` (account still in sandbox with its production key).
+- `simulate` works on the payment's 14-digit **code** (not its `reference`) and does not send your API key: the route does not ask for one. It only works on a `pending` sandbox payment, 20 calls per minute, and its response is not a Payment object. `sandboxAdvance` requires a sandbox key, unless `{ allowProductionKey: true }` (account still in sandbox with its production key).
 - Sandbox webhooks go to the same address as production ones: check `livemode`.
 - The `sandbox: true` parameter is deprecated: use the sandbox key.
 
@@ -678,7 +678,7 @@ Out of the SDK's scope: the MCP server (`POST /mcp`), intended for AI agents, ro
 ## FAQ
 
 **Why no phone number library?**
-The Passerelle API already infers the country from the number and, in Togo, the operator from the prefix. A second validation in the SDK, based on other metadata, would sooner or later diverge from the server and reject numbers the API accepts (portability, new ranges). Such a library would also weigh 80 to 145 kB, versus under 15 kB for this entire SDK, and every security update would depend on our release cadence. The SDK therefore performs a single check: without `country`, `customerPhone` must be in international format (`^\+\d{8,15}$`), to catch a forgotten dialing code before the network call. It does not validate that the number exists. If you want rich validation in your form, add it in your application.
+The Passerelle API already infers the country from the number and, in Togo, the operator from the prefix. A second validation in the SDK, based on other metadata, would sooner or later diverge from the server and reject numbers the API accepts (portability, new ranges). Such a library would also weigh 80 to 145 kB, versus under 15 kB for this entire SDK, and every security update would depend on our release cadence. The SDK therefore performs a single check: without `country`, `customerPhone` must start with `+` (international dialing code), to catch a forgotten dialing code before the network call. It does not validate that the number exists. If you want rich validation in your form, add it in your application.
 
 **Why is my `customerPhone` rejected before sending?**
 Without `country`, the international dialing code is required (`+22890123456`). Pass `country: 'TG'` for a local number.

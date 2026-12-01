@@ -60,7 +60,7 @@ export type TransactionSummary = Omit<
 
 export interface TransactionListParams {
   status?: TransactionStatus;
-  gatewayCode?: GatewayCode;
+  gatewayCode?: OpenString<GatewayCode>;
   environment?: Environment;
   country?: Country;
   paymentMethod?: PaymentMethod;

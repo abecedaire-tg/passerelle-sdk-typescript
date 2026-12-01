@@ -519,3 +519,19 @@ describe('User-Agent', () => {
     expect(buildUserAgent()).toContain(`node/${process.versions.node}`);
   });
 });
+
+describe('executeRequest : route publique et identifiant de requête', () => {
+  it('authenticated: false : aucune authentification envoyée', async () => {
+    const transport = fakeTransport([{ status: 200, body: PAYMENT }]);
+    await executeRequest(createTestContext(transport).ctx, { ...getPayment, authenticated: false });
+    expect(transport.requests[0]?.headers['authorization']).toBeUndefined();
+  });
+
+  it('requestId : x-request-id, sinon x-railway-request-id (seul présent en réalité)', async () => {
+    const railway = fakeTransport([
+      { status: 200, body: PAYMENT, headers: { 'x-railway-request-id': 'kKUt2PSNTyODZ-WO7fhULg' } },
+    ]);
+    const { meta } = await executeRequest(createTestContext(railway).ctx, getPayment);
+    expect(meta.requestId).toBe('kKUt2PSNTyODZ-WO7fhULg');
+  });
+});

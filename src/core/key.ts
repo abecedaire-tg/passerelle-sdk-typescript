@@ -12,8 +12,8 @@ export type KeyEnvironment = 'sandbox' | 'production';
 
 const SANDBOX_PREFIX = 'sk_sandbox_';
 
-// Doc (Authentification) : « Bearer format: sk_... ». L'alphabet exact n'est pas documenté
-// (GAP-15) : on n'exige que le préfixe et l'absence d'espace, pour ne jamais refuser une vraie clé.
+// Doc (Authentification) : « Bearer format: sk_... ». L'alphabet n'étant pas établi, on n'exige
+// que le préfixe et l'absence d'espace : le SDK ne refuse jamais une vraie clé.
 const API_KEY_FORMAT = /^sk_\S+$/;
 
 export function detectKeyEnvironment(apiKey: string): KeyEnvironment {

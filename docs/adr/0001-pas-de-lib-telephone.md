@@ -13,7 +13,7 @@ Des bibliothèques comme `libphonenumber-js` ou `google-libphonenumber` permettr
 
 Le SDK n'ajoute aucune bibliothèque de numéros de téléphone, ni en dépendance, ni en peer dependency, et ne réimplémente pas leur logique.
 
-Le seul contrôle côté client est : si `country` est absent, `customerPhone` doit correspondre à `^\+\d{8,15}$`. Il attrape l'oubli d'indicatif avant l'appel réseau, cas d'erreur décrit par la documentation. Il ne valide pas l'existence du numéro et ne déduit rien.
+Le seul contrôle côté client est : si `country` est absent, `customerPhone` doit commencer par `+. Il attrape l'oubli d'indicatif avant l'appel réseau, cas d'erreur décrit par la documentation. Il ne valide pas l'existence du numéro et ne déduit rien.
 
 ## Raisons
 

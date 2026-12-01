@@ -10,8 +10,6 @@ export interface RateLimitInfo {
 type Headers = Readonly<Record<string, string>>;
 
 const MAX_WAIT_MS = 60_000;
-// GAP-05 : au-delà de ce seuil, X-RateLimit-Reset est lu comme un epoch en secondes.
-const EPOCH_SECONDS_THRESHOLD = 1e9;
 
 function toNumber(value: string | undefined): number | undefined {
   if (value === undefined || value.trim() === '') return undefined;
@@ -19,15 +17,14 @@ function toNumber(value: string | undefined): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function resetToEpochMs(raw: number, nowMs: number): number {
-  return raw > EPOCH_SECONDS_THRESHOLD ? raw * 1000 : nowMs + raw * 1000;
-}
-
 function clampWait(ms: number): number {
   return Math.min(MAX_WAIT_MS, Math.max(0, Math.round(ms)));
 }
 
-/** Délai d'attente conseillé sur un 429, plafonné à 60 s. `Retry-After` est prioritaire. */
+/**
+ * Délai d'attente conseillé sur un 429, plafonné à 60 s. `Retry-After` (secondes, ou date HTTP
+ * par norme) est prioritaire ; sinon `X-RateLimit-Reset`, qui est un nombre de secondes restantes.
+ */
 export function parseRetryAfter(headers: Headers, nowMs: number): number | undefined {
   const retryAfter = headers['retry-after'];
   if (retryAfter !== undefined) {
@@ -36,14 +33,14 @@ export function parseRetryAfter(headers: Headers, nowMs: number): number | undef
     if (Number.isFinite(ms)) return clampWait(ms);
   }
   const reset = toNumber(headers['x-ratelimit-reset']);
-  return reset === undefined ? undefined : clampWait(resetToEpochMs(reset, nowMs) - nowMs);
+  return reset === undefined ? undefined : clampWait(reset * 1000);
 }
 
 export function parseRateLimit(headers: Headers, nowMs: number): RateLimitInfo {
   const reset = toNumber(headers['x-ratelimit-reset']);
   let resetAt: string | undefined;
   if (reset !== undefined) {
-    const date = new Date(resetToEpochMs(reset, nowMs));
+    const date = new Date(nowMs + reset * 1000);
     resetAt = Number.isNaN(date.getTime()) ? undefined : date.toISOString();
   }
   return {

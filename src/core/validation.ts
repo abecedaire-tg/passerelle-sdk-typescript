@@ -1,8 +1,8 @@
 import type { ValidationIssue } from './errors';
 
 /**
- * Validations côté client. Seuls les invariants écrits dans la documentation
- * bloquent une requête ; chaque contrôle cite son passage. Le serveur reste la source de vérité.
+ * Validations côté client. Seuls les invariants établis (documentation non contredite, ou refus
+ * observé du serveur) bloquent une requête. Le serveur reste la source de vérité.
  */
 
 export const COUNTRIES: readonly string[] = ['TG', 'BJ', 'CI', 'SN', 'BF', 'GW', 'ML', 'NE', 'GN'];
@@ -10,8 +10,8 @@ export const CURRENCIES: readonly string[] = ['XOF', 'GNF'];
 export const PAYMENT_METHOD_INPUTS: readonly string[] = ['MOBILE_MONEY', 'CARD', 'ALL'];
 export const TRANSACTION_TYPES: readonly string[] = ['REDIRECT_LINK', 'USSD_PROMPT'];
 
-// Seul contrôle autorisé sur le numéro : attraper l'oubli d'indicatif avant l'appel.
-const INTERNATIONAL_PHONE = /^\+\d{8,15}$/;
+// L'API répond 500 pour un montant de 1e12 et accepte 999999999999.99.
+const MAX_AMOUNT_EXCLUSIVE = 1e12;
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -35,13 +35,19 @@ export function countDecimals(value: number): number {
 }
 
 export function checkAmount(issues: ValidationIssue[], field: string, value: unknown): void {
-  // Doc (Référence, POST /payments, amount) : requis, « 2 décimales maximum » ; positif
-  // (message d'erreur documenté : « amount must be a positive number »).
+  // L'API refuse un montant nul, négatif ou à plus de 2 décimales (400).
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     issues.push({ field, message: 'nombre strictement positif requis' });
     return;
   }
   if (countDecimals(value) > 2) issues.push({ field, message: '2 décimales maximum' });
+}
+
+/** Borne haute observée d'un paiement : au-delà, l'API répond 500 au lieu de 400. */
+export function checkMaxAmount(issues: ValidationIssue[], field: string, value: unknown): void {
+  if (typeof value === 'number' && value >= MAX_AMOUNT_EXCLUSIVE) {
+    issues.push({ field, message: 'doit être inférieur à 1 000 000 000 000' });
+  }
 }
 
 export function checkRequiredString(
@@ -95,16 +101,13 @@ export function checkPaymentRouting(
   issues: ValidationIssue[],
   input: Record<string, unknown>,
 ): void {
-  // Doc (Référence) : customerName et customerPhone requis.
   checkRequiredString(issues, 'customerName', input['customerName']);
   checkRequiredString(issues, 'customerPhone', input['customerPhone']);
   for (const field of ['customerEmail', 'description', 'returnUrl', 'webhookUrl', 'operator']) {
     checkOptionalString(issues, field, input[field]);
   }
-  // Doc (Référence) : metadata est un objet libre.
   checkOptionalPlainObject(issues, 'metadata', input['metadata']);
   checkOptionalBoolean(issues, 'sandbox', input['sandbox']);
-  // Doc (Référence) : valeurs possibles de country, currency, paymentMethod, transactionType.
   checkOptionalEnum(issues, 'country', input['country'], COUNTRIES);
   checkOptionalEnum(issues, 'currency', input['currency'], CURRENCIES);
   checkOptionalEnum(issues, 'paymentMethod', input['paymentMethod'], PAYMENT_METHOD_INPUTS);
@@ -113,30 +116,25 @@ export function checkPaymentRouting(
   const country = input['country'];
   const phone = input['customerPhone'];
 
-  // Doc (Premier paiement, « Le pays est déduit du numéro de téléphone ») : sans country,
-  // customerPhone doit inclure l'indicatif international.
-  if (country === undefined && typeof phone === 'string' && !INTERNATIONAL_PHONE.test(phone)) {
+  if (country === undefined && typeof phone === 'string' && !phone.startsWith('+')) {
     issues.push({
       field: 'customerPhone',
-      message: 'format international requis sans country (ex. +22890123456)',
+      message:
+        'indicatif international requis sans country (le numéro commence par +, ex. +22890123456)',
     });
   }
 
-  // Doc (Référence, currency) : GNF seulement pour un client en Guinée-Conakry (country GN).
+  // GNF : refusé par l'API hors Guinée-Conakry.
   if (input['currency'] === 'GNF' && country !== undefined && country !== 'GN') {
     issues.push({ field: 'currency', message: 'GNF exige country GN (Guinée-Conakry)' });
   }
 
+  // Le prompt USSD est refusé par l'API avec CARD ou ALL. L'opérateur n'est jamais exigé :
+  // l'API le déduit du numéro, y compris hors Togo.
   if (input['transactionType'] === 'USSD_PROMPT') {
-    // Doc (Prompt USSD) : « Ce mode n'est disponible qu'en MOBILE_MONEY ».
     const method = input['paymentMethod'];
     if (method !== undefined && method !== 'MOBILE_MONEY') {
       issues.push({ field: 'paymentMethod', message: 'USSD_PROMPT exige MOBILE_MONEY' });
-    }
-    // Doc (Prompt USSD, « Champs spécifiques ») : operator requis pour les numéros hors Togo.
-    // Contrôlé seulement si country est explicite : sinon le pays est déduit par l'API.
-    if (typeof country === 'string' && country !== 'TG' && input['operator'] === undefined) {
-      issues.push({ field: 'operator', message: 'requis en USSD_PROMPT hors Togo' });
     }
   }
 }
@@ -154,12 +152,11 @@ export function checkIntegerRange(
 }
 
 export const ENVIRONMENTS: readonly string[] = ['production', 'sandbox'];
-export const GATEWAY_CODES: readonly string[] = ['PAYGATE_GLOBAL', 'MONEYFUSION', 'KKIAPAY'];
 export const PAYMENT_METHODS: readonly string[] = ['CARD', 'MOBILE_MONEY'];
 
 /**
- * Doc (Référence, filtres from/to) : date ISO 8601. Une chaîne est transmise telle quelle :
- * seules les valeurs non interprétables sont refusées, le serveur tranche le reste.
+ * Filtres from/to : date ISO 8601. Une chaîne est transmise telle quelle : seules les valeurs
+ * non interprétables sont refusées, le serveur tranche le reste.
  */
 export function checkOptionalDate(issues: ValidationIssue[], field: string, value: unknown): void {
   if (value === undefined) return;

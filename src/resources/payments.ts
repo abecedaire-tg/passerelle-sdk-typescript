@@ -10,20 +10,28 @@ import { executeRequest, isValidTimeout, pathParam } from '../core/request';
 import type { RequestContext, RequestOptions } from '../core/request';
 import {
   checkAmount,
+  checkMaxAmount,
   checkPaymentRouting,
   isPlainObject,
   shouldValidate,
 } from '../core/validation';
-import type { Payment, PaymentCreateParams, PaymentSimulateParams } from '../types/payment';
-import { assertSandboxKey, warnOnInsecureUrls, warnOnLivemodeMismatch } from './guards';
-import type { SandboxOnlyOptions } from './guards';
+import type {
+  Payment,
+  PaymentCreateParams,
+  PaymentSimulateParams,
+  PaymentSimulation,
+} from '../types/payment';
+import { warnOnInsecureUrls, warnOnLivemodeMismatch } from './guards';
 
 const SIMULATION_OUTCOMES: readonly string[] = ['succeeded', 'failed', 'expired'];
 
 /** Options de `payments.simulate`. */
-export type SimulateOptions = SandboxOnlyOptions;
+export type SimulateOptions = RequestOptions;
 
-// Doc (Vérifier le statut d'un paiement) : une vérification ponctuelle suffit, pas de polling agressif.
+/** Ce que `simulate` accepte : le code à 14 chiffres, ou le paiement qui le porte. */
+export type SimulateTarget = string | Pick<Payment, 'code'>;
+
+// Une vérification ponctuelle suffit, pas de polling agressif.
 const MIN_POLL_INTERVAL_MS = 2_000;
 const DEFAULT_WAIT_TIMEOUT_MS = 10 * 60_000;
 const DEFAULT_INITIAL_INTERVAL_MS = 3_000;
@@ -77,8 +85,33 @@ export function validatePaymentCreate(params: unknown): ValidationIssue[] {
   if (!isPlainObject(params)) return [{ field: 'params', message: 'objet attendu' }];
   const issues: ValidationIssue[] = [];
   checkAmount(issues, 'amount', params['amount']);
+  checkMaxAmount(issues, 'amount', params['amount']);
   checkPaymentRouting(issues, params);
   return issues;
+}
+
+// L'API identifie un paiement sandbox par son code, pas par sa référence pay_... (404).
+function simulationCode(target: unknown): string {
+  const code =
+    typeof target === 'string' ? target : isPlainObject(target) ? target['code'] : undefined;
+  if (typeof code !== 'string' || code.trim() === '') {
+    throw new PasserelleValidationError([
+      {
+        field: 'target',
+        message: 'code à 14 chiffres (payment.code) ou paiement portant un code requis',
+      },
+    ]);
+  }
+  if (code.startsWith('pay_')) {
+    throw new PasserelleValidationError([
+      {
+        field: 'target',
+        message:
+          "simulate attend le code à 14 chiffres (payment.code), pas la référence pay_... : l'API répond 404 pour une référence. Passez le paiement lui-même ou son code",
+      },
+    ]);
+  }
+  return code;
 }
 
 /**
@@ -123,15 +156,24 @@ export class Payments {
 
   /**
    * Résout un paiement sandbox encore `pending` (CI, tests automatisés).
-   * Exige une clé sandbox, sauf `allowProductionKey: true`. Jamais relancé automatiquement.
+   *
+   * L'API attend le `code` à 14 chiffres, pas la `reference` (`pay_...`) : passez le paiement
+   * lui-même ou son `code`. La route n'exige pas d'authentification : la clé API n'est pas
+   * envoyée. Limite : 20 appels par minute. Une transaction déjà résolue répond 400.
+   *
+   * La réponse n'est PAS un objet Paiement (`amount` est une chaîne, `reference` vaut le code) :
+   * relisez le paiement avec `retrieve` pour son état complet. Jamais relancé automatiquement.
+   *
+   * @example
+   * const result = await passerelle.payments.simulate(payment, { outcome: 'succeeded' });
    * @see https://docs.passerelle.abecedaire.tg/quickstart/mode-sandbox
    */
   simulate(
-    reference: string,
+    target: SimulateTarget,
     params: PaymentSimulateParams,
     options?: SimulateOptions,
-  ): APIPromise<Payment> {
-    return new APIPromise(this.#simulate(reference, params, options));
+  ): APIPromise<PaymentSimulation> {
+    return new APIPromise(this.#simulate(target, params, options));
   }
 
   /**
@@ -242,26 +284,24 @@ export class Payments {
   }
 
   async #simulate(
-    reference: string,
+    target: SimulateTarget,
     params: PaymentSimulateParams,
     options?: SimulateOptions,
-  ): Promise<APIResponse<Payment>> {
-    const path = `/payments/${pathParam('reference', reference)}/simulate`;
-    assertSandboxKey(this.#ctx, options, 'simulate');
+  ): Promise<APIResponse<PaymentSimulation>> {
+    const code = simulationCode(target);
+    const path = `/payments/${pathParam('code', code)}/simulate`;
     const outcome = isPlainObject(params) ? params.outcome : undefined;
-    // Doc (Mode sandbox) : « outcome vaut succeeded, failed ou expired ».
+    // L'API refuse tout autre outcome (400).
     if (shouldValidate(this.#ctx, options) && !SIMULATION_OUTCOMES.includes(outcome as string)) {
       throw new PasserelleValidationError([
         { field: 'outcome', message: `valeur attendue : ${SIMULATION_OUTCOMES.join(', ')}` },
       ]);
     }
-    // GAP-01 : l'exemple de la doc n'envoie pas d'authentification ; le SDK l'envoie toujours.
-    const response = await executeRequest<Payment>(
+    // Route publique : aucune authentification envoyée.
+    return executeRequest<PaymentSimulation>(
       this.#ctx,
-      { method: 'POST', path, body: { outcome } },
+      { method: 'POST', path, body: { outcome }, authenticated: false },
       options,
     );
-    warnOnLivemodeMismatch(this.#ctx, response.data);
-    return response;
   }
 }

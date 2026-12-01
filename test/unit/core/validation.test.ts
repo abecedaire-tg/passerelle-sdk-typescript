@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { countDecimals, isPlainObject, shouldValidate } from '../../../src/core/validation';
+import {
+  checkMaxAmount,
+  countDecimals,
+  isPlainObject,
+  shouldValidate,
+} from '../../../src/core/validation';
 
 describe('countDecimals', () => {
   it.each([
@@ -31,5 +36,18 @@ describe('shouldValidate', () => {
     expect(shouldValidate({ validation: true }, { validation: false })).toBe(false);
     expect(shouldValidate({ validation: false }, {})).toBe(false);
     expect(shouldValidate({ validation: false }, { validation: true })).toBe(true);
+  });
+});
+
+describe('checkMaxAmount', () => {
+  it('1e12 refusé (l API répond 500), juste en dessous accepté', () => {
+    const refused: { field: string; message: string }[] = [];
+    checkMaxAmount(refused, 'amount', 1e12);
+    expect(refused.map((i) => i.field)).toEqual(['amount']);
+
+    const accepted: { field: string; message: string }[] = [];
+    checkMaxAmount(accepted, 'amount', 999999999999.99);
+    checkMaxAmount(accepted, 'amount', 'texte');
+    expect(accepted).toEqual([]);
   });
 });

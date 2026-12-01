@@ -201,19 +201,20 @@ describe('createAPIError', () => {
     expect(err.code).toBe(code);
   });
 
-  it('403 clé sandbox sur une route interdite : aide sandbox', () => {
+  it('403 clé sandbox sur route interdite : message de l API transmis tel quel', () => {
+    const message =
+      'La clé sandbox ne sert qu’à créer et suivre des paiements et des souscriptions simulés. Pour cette opération, utilisez votre clé de production ou le tableau de bord.';
     const err = createAPIError(
-      input({ status: 403, method: 'GET', path: '/transactions', keyEnvironment: 'sandbox' }),
+      input({
+        status: 403,
+        method: 'GET',
+        path: '/health/gateways',
+        keyEnvironment: 'sandbox',
+        body: { message, error: 'Forbidden', statusCode: 403 },
+      }),
     );
     expect(err).toBeInstanceOf(PermissionDeniedError);
-    expect(err.message).toContain('La clé sandbox ne permet');
-  });
-
-  it('403 clé sandbox sur une route autorisée : pas d aide sandbox', () => {
-    const err = createAPIError(
-      input({ status: 403, method: 'GET', path: '/payments/pay_1', keyEnvironment: 'sandbox' }),
-    );
-    expect(err.message).not.toContain('La clé sandbox');
+    expect(err.message).toBe(`${message} (HTTP 403, GET /health/gateways)`);
   });
 
   it('403 sur POST /subscriptions : aide activation', () => {

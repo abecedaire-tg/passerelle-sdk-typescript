@@ -81,7 +81,6 @@ describe('transactions.list', () => {
 
   it.each([
     [{ status: 'succeeded' }, 'status'],
-    [{ gatewayCode: 'STRIPE' }, 'gatewayCode'],
     [{ paymentMethod: 'ALL' }, 'paymentMethod'],
     [{ country: 'FR' }, 'country'],
     [{ environment: 'test' }, 'environment'],
@@ -97,11 +96,21 @@ describe('transactions.list', () => {
     expect(transport.requests).toHaveLength(0);
   });
 
-  it('clé sandbox : 403 avec aide', async () => {
-    const { transactions } = setup([{ status: 403, body: { message: 'Forbidden' } }], {});
+  it('clé sandbox : le message de l API est transmis', async () => {
+    const message =
+      'La clé sandbox ne sert qu’à créer et suivre des paiements et des souscriptions simulés. Pour cette opération, utilisez votre clé de production ou le tableau de bord.';
+    const { transactions } = setup([{ status: 403, body: { message, error: 'Forbidden' } }], {});
     const error = await rejectionOf(transactions.list().withResponse());
     expect(error).toBeInstanceOf(PermissionDeniedError);
-    expect((error as Error).message).toContain('La clé sandbox');
+    expect((error as Error).message).toContain('La clé sandbox ne sert');
+  });
+
+  it('gatewayCode libre : un partenaire absent de la Référence est transmis', async () => {
+    const { transactions, transport } = setup([
+      { status: 200, body: { items: [], total: 0, page: 1, limit: 20 } },
+    ]);
+    await transactions.list({ gatewayCode: 'FEDAPAY' });
+    expect(transport.requests[0]?.url).toBe(`${BASE}/transactions?gatewayCode=FEDAPAY`);
   });
 });
 

@@ -6,7 +6,12 @@ export type { PasserelleOptions } from './core/config';
 export type { LogLevelSetting, Logger, PasserelleWarning } from './core/logger';
 export type { Health } from './resources/health';
 export type { SandboxOnlyOptions } from './resources/guards';
-export type { Payments, SimulateOptions, WaitForFinalOptions } from './resources/payments';
+export type {
+  Payments,
+  SimulateOptions,
+  SimulateTarget,
+  WaitForFinalOptions,
+} from './resources/payments';
 export type { Subscriptions } from './resources/subscriptions';
 export type { MerchantEnvironment, Merchants } from './resources/merchants';
 export type { Settlements } from './resources/settlements';

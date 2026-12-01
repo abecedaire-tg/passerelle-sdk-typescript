@@ -51,6 +51,8 @@ export interface PaymentBase {
   readonly source: PaymentSource;
   /** Échéance de souscription, `null` pour un paiement direct. */
   readonly subscription: PaymentSubscriptionRef | null;
+  /** Absent de la Référence. Toujours `null` dans les réponses observées. */
+  readonly paymentLink?: unknown;
   /** Montant demandé, dans `currency`. */
   readonly amount: number;
   readonly currency: Currency;
@@ -61,7 +63,11 @@ export interface PaymentBase {
   readonly country: Country | null;
   /** `null` si vous avez demandé `ALL` et que le moyen réel n'est pas encore connu. Ce n'est pas une erreur. */
   readonly paymentMethod: PaymentMethod | null;
-  /** Opérateur réellement utilisé quand il est connu (ex. `orange-gn`, `tmoney`). */
+  /**
+   * Opérateur associé au paiement : celui que vous avez envoyé tel quel, sinon celui que l'API
+   * déduit du numéro à la création (ex. `TMONEY`, `MTN`, `MOOV`, `ORANGE`), y compris pour un
+   * paiement par carte. `null` quand rien n'est déduit.
+   */
   readonly operator: string | null;
   readonly customer: PaymentCustomer;
   readonly description: string | null;
@@ -140,7 +146,7 @@ export interface PaymentCreateParams {
   webhookUrl?: string;
   /** REDIRECT_LINK par défaut. USSD_PROMPT : mobile money uniquement. */
   transactionType?: TransactionType;
-  /** Réseau mobile money (ex. `TMONEY`, `Flooz`) : requis en USSD hors Togo. Transmis tel quel. */
+  /** Réseau mobile money (ex. `TMONEY`, `Flooz`). Facultatif : l'API le déduit du numéro. Transmis tel quel, sans contrôle. */
   operator?: string;
   /**
    * @deprecated Utilisez votre clé sandbox (`sk_sandbox_…`) : ce champ sera retiré.
@@ -153,4 +159,34 @@ export type SimulationOutcome = 'succeeded' | 'failed' | 'expired';
 
 export interface PaymentSimulateParams {
   outcome: SimulationOutcome;
+}
+
+/** Prompt USSD tel que décrit par `simulate`. Le numéro est déjà masqué par l'API. */
+export interface SimulationUssdPrompt {
+  readonly phone: string;
+  readonly operator: string;
+  readonly promptsSent: number;
+  readonly promptsLeft: number;
+  readonly promptEnded: boolean;
+  readonly canSend: boolean;
+  /** `null` dans toutes les réponses observées. */
+  readonly retryAt: unknown;
+  /** `null` dans toutes les réponses observées. */
+  readonly relaunchUntil: unknown;
+}
+
+/** Réponse de `payments.simulate`. Ce n'est PAS un objet Paiement. */
+export interface PaymentSimulation {
+  /** Le code à 14 chiffres du paiement, et non sa référence `pay_...`. */
+  readonly reference: string;
+  readonly status: SimulationOutcome;
+  /** Chaîne, contrairement à l'objet Paiement. */
+  readonly amount: string;
+  readonly currency: string;
+  readonly merchantName: string;
+  readonly createdAt: IsoDateString;
+  readonly updatedAt: IsoDateString;
+  readonly isSandbox: boolean;
+  readonly country: Country | null;
+  readonly ussdPrompt: SimulationUssdPrompt;
 }

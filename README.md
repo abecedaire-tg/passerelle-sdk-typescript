@@ -92,7 +92,7 @@ res.redirect(getTrustedRedirectUrl(payment));
 **3. En sandbox, résolvez le paiement vous-même** (un paiement simulé ne se résout jamais seul) :
 
 ```ts
-await passerelle.payments.simulate(payment.reference, { outcome: 'succeeded' });
+await passerelle.payments.simulate(payment, { outcome: 'succeeded' });
 ```
 
 **4. Vérifiez côté serveur avant de livrer :**
@@ -186,12 +186,12 @@ const payment = await passerelle.payments.create({
   customerName: 'Jane Doe',
   customerPhone: '+22890123456',
   transactionType: 'USSD_PROMPT',
-  operator: 'T-Money', // requis hors Togo, déduit au Togo
+  operator: 'T-Money', // facultatif : l'API le déduit du numéro
 });
 ```
 
 - Mobile money uniquement : `USSD_PROMPT` avec `CARD` ou `ALL` est refusé avant envoi.
-- Au plus 6 prompts par paiement. Le délai de relance (5 minutes aujourd'hui) est fixé par Passerelle et peut évoluer : ne le codez pas en dur, fiez-vous au webhook ou à `isFinal`.
+- Au plus 6 prompts par paiement. Le délai de relance est fixé par Passerelle et peut évoluer : ne le codez pas en dur, fiez-vous au webhook ou à `isFinal`.
 - `redirectUrl` mène à la page Passerelle qui permet au client de renvoyer le prompt.
 
 ### Guinée-Conakry (GNF)
@@ -623,12 +623,12 @@ Les validations côté client ne bloquent que les invariants écrits dans la doc
 - **Un paiement sandbox `pending` ne se résout jamais seul.** Résolvez-le :
 
 ```ts
-await passerelle.payments.simulate(payment.reference, { outcome: 'succeeded' });
+await passerelle.payments.simulate(payment, { outcome: 'succeeded' });
 // 'succeeded' | 'failed' | 'expired'
 ```
 
 - Pour une souscription : `passerelle.subscriptions.sandboxAdvance(reference)` rend la prochaine échéance payable tout de suite.
-- `simulate` et `sandboxAdvance` exigent une clé sandbox, sauf `{ allowProductionKey: true }` (compte encore en sandbox avec sa clé de production).
+- `simulate` agit sur le **code** à 14 chiffres du paiement (pas sur la `reference`) et n'envoie pas votre clé : la route n'en demande pas. Il ne marche que sur un paiement sandbox `pending`, 20 appels par minute, et sa réponse n'est pas un objet Paiement. `sandboxAdvance` exige une clé sandbox, sauf `{ allowProductionKey: true }` (compte encore en sandbox avec sa clé de production).
 - Les webhooks sandbox partent vers la même adresse que ceux de production : vérifiez `livemode`.
 - Le champ `sandbox: true` des paramètres est déprécié : utilisez la clé sandbox.
 
@@ -678,7 +678,7 @@ Hors périmètre du SDK : le serveur MCP (`POST /mcp`), destiné aux agents IA, 
 ## FAQ
 
 **Pourquoi pas de bibliothèque de numéros de téléphone ?**
-L'API Passerelle déduit déjà le pays du numéro et, au Togo, l'opérateur depuis le préfixe. Une seconde validation côté SDK, basée sur d'autres métadonnées, divergerait tôt ou tard du serveur et rejetterait des numéros que l'API accepte (portabilité, nouvelles plages). Une telle bibliothèque pèserait en outre 80 à 145 kB, contre moins de 15 kB pour tout ce SDK, et chaque mise à jour de sécurité dépendrait de notre cadence de release. Le SDK ne fait donc qu'un seul contrôle : sans `country`, `customerPhone` doit être au format international (`^\+\d{8,15}$`), pour attraper l'oubli d'indicatif avant l'appel réseau. Il ne valide pas l'existence du numéro. Si vous voulez une validation riche dans votre formulaire, ajoutez-la dans votre application.
+L'API Passerelle déduit déjà le pays du numéro et, au Togo, l'opérateur depuis le préfixe. Une seconde validation côté SDK, basée sur d'autres métadonnées, divergerait tôt ou tard du serveur et rejetterait des numéros que l'API accepte (portabilité, nouvelles plages). Une telle bibliothèque pèserait en outre 80 à 145 kB, contre moins de 15 kB pour tout ce SDK, et chaque mise à jour de sécurité dépendrait de notre cadence de release. Le SDK ne fait donc qu'un seul contrôle : sans `country`, customerPhonedoit commencer par `+` (indicatif international), pour attraper l'oubli d'indicatif avant l'appel réseau. Il ne valide pas l'existence du numéro. Si vous voulez une validation riche dans votre formulaire, ajoutez-la dans votre application.
 
 **Pourquoi mon `customerPhone` est refusé avant envoi ?**
 Sans `country`, l'indicatif international est requis (`+22890123456`). Passez `country: 'TG'` pour un numéro local.

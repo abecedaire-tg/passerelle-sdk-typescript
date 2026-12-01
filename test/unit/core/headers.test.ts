@@ -4,7 +4,8 @@ import { parseRateLimit, parseRetryAfter, parseWarnings } from '../../../src/cor
 const NOW = 1_700_000_000_000;
 
 describe('parseRetryAfter', () => {
-  it('lit Retry-After en secondes', () => {
+  it('lit Retry-After en secondes (forme observée sur un 429 : 60)', () => {
+    expect(parseRetryAfter({ 'retry-after': '60' }, NOW)).toBe(60_000);
     expect(parseRetryAfter({ 'retry-after': '2' }, NOW)).toBe(2000);
   });
 
@@ -17,13 +18,14 @@ describe('parseRetryAfter', () => {
     expect(parseRetryAfter({ 'retry-after': 'bientôt', 'x-ratelimit-reset': '3' }, NOW)).toBe(3000);
   });
 
-  it('X-RateLimit-Reset en epoch secondes (GAP-05)', () => {
-    expect(parseRetryAfter({ 'x-ratelimit-reset': String(NOW / 1000 + 10) }, NOW)).toBe(10000);
+  it('X-RateLimit-Reset est un nombre de secondes restantes', () => {
+    expect(parseRetryAfter({ 'x-ratelimit-reset': '10' }, NOW)).toBe(10_000);
   });
 
   it('plafonne à 60 s et ne descend jamais sous 0', () => {
-    expect(parseRetryAfter({ 'retry-after': '3600' }, NOW)).toBe(60000);
-    expect(parseRetryAfter({ 'x-ratelimit-reset': String(NOW / 1000 - 100) }, NOW)).toBe(0);
+    expect(parseRetryAfter({ 'retry-after': '3600' }, NOW)).toBe(60_000);
+    expect(parseRetryAfter({ 'x-ratelimit-reset': '3600' }, NOW)).toBe(60_000);
+    expect(parseRetryAfter({ 'retry-after': '-5' }, NOW)).toBe(0);
   });
 
   it('aucun en-tête exploitable : undefined', () => {
@@ -34,21 +36,24 @@ describe('parseRetryAfter', () => {
 });
 
 describe('parseRateLimit', () => {
-  it('lit les trois en-têtes', () => {
+  it('lit les trois en-têtes, le reset étant en secondes restantes', () => {
     expect(
       parseRateLimit(
         { 'x-ratelimit-limit': '100', 'x-ratelimit-remaining': '7', 'x-ratelimit-reset': '30' },
         NOW,
       ),
-    ).toEqual({ limit: 100, remaining: 7, resetAt: new Date(NOW + 30000).toISOString() });
+    ).toEqual({ limit: 100, remaining: 7, resetAt: new Date(NOW + 30_000).toISOString() });
   });
 
-  it('en-têtes absents ou hors limites : undefined', () => {
-    expect(parseRateLimit({}, NOW)).toEqual({
+  it('un 429 observé ne porte que Retry-After : tout reste indéfini', () => {
+    expect(parseRateLimit({ 'retry-after': '60' }, NOW)).toEqual({
       limit: undefined,
       remaining: undefined,
       resetAt: undefined,
     });
+  });
+
+  it('valeur hors limites : resetAt indéfini', () => {
     expect(parseRateLimit({ 'x-ratelimit-reset': '1e20' }, NOW).resetAt).toBeUndefined();
   });
 });

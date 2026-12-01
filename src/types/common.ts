@@ -26,7 +26,7 @@ export type TransactionType = 'REDIRECT_LINK' | 'USSD_PROMPT';
 /** Filtre d'environnement des listes : production (réel) ou sandbox (simulé). */
 export type Environment = 'production' | 'sandbox';
 
-export type GatewayCode = 'PAYGATE_GLOBAL' | 'MONEYFUSION' | 'KKIAPAY';
+export type GatewayCode = 'PAYGATE_GLOBAL' | 'MONEYFUSION' | 'KKIAPAY' | 'FEDAPAY';
 
 /** Date acceptée en filtre : objet Date ou chaîne ISO 8601. */
 export type DateInput = Date | IsoDateString;

@@ -2,7 +2,7 @@ import type { RateLimitInfo } from './headers';
 
 export interface ResponseMeta {
   readonly status: number;
-  /** Identifiant de requête pour le support, s'il est renvoyé (GAP-07). */
+  /** Identifiant de requête pour le support (en-tête x-railway-request-id), s'il est renvoyé. */
   readonly requestId: string | undefined;
   readonly idempotencyKey: string | undefined;
   /** true : Passerelle a renvoyé la réponse d'origine (en-tête Idempotent-Replayed). */
