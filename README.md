@@ -176,7 +176,7 @@ const payment = await passerelle.payments.create({
 - Le **pays est déduit** de `customerPhone`, qui doit donc inclure l'indicatif (`+228...`). Passez `country` pour éviter toute déduction.
 - `paymentMethod` : `MOBILE_MONEY` (défaut), `CARD` ou `ALL`.
 - `amount` : strictement positif, 2 décimales maximum. Calculez-le **côté serveur**, jamais depuis un formulaire.
-- `metadata` et `description` sont renvoyées partout (réponses, webhooks, détail de transaction) et `description` s'affiche au client. N'y mettez ni secret ni donnée personnelle inutile : préférez un identifiant de commande opaque.
+- `metadata` et `description` sont renvoyées partout (réponses, webhooks, `rawRequestPayload` du détail de transaction) et `description` s'affiche au client. N'y mettez ni secret ni donnée personnelle inutile : préférez un identifiant de commande opaque.
 
 ### Prompt USSD
 
@@ -265,17 +265,21 @@ import { constructWebhookEvent } from '@abecedaire/passerelle-sdk/webhooks';
 
 const event = constructWebhookEvent({
   rawBody: req.body, // corps BRUT, jamais un objet parsé
-  signature: req.get('X-Passerelle-Signature'), // "sha256=<hex>"
+  signature: req.get('X-Passerelle-Signature'), // "sha256=<hex>", corps seul
+  signatureV2: req.get('X-Passerelle-Signature-V2'), // "sha256=<hex>", horodatée
+  timestamp: req.get('X-Passerelle-Timestamp'), // secondes Unix
+  requireV2: true, // exige la signature horodatée
   secret: process.env.PASSERELLE_WEBHOOK_SECRET,
 });
 ```
 
 - Le secret se trouve dans le tableau de bord ou dans `GET /merchants/me` (`webhookSigningSecret`). Ne le journalisez jamais.
+- La signature v2 couvre `<timestamp>.<corps>` : le SDK refuse un webhook dont l'horodatage s'écarte de plus de 300 s de l'horloge de votre serveur (`toleranceSeconds`, 0 pour désactiver ce contrôle). Passez toujours `requireV2: true` : sans lui, retirer l'en-tête v2 ramène à la signature v1, qui ne protège pas du rejeu. Dans la fenêtre de tolérance, un rejeu reste possible : traitez les webhooks de façon idempotente.
 - `secret` accepte un tableau : utile pour une **rotation** sans interruption (`[nouveau, ancien]`).
 - La comparaison est en temps constant. Si le corps est déjà parsé, l'erreur vous oriente vers `express.raw`.
 - Sans signature configurée, aucune vérification n'est possible. `parseUnverifiedWebhook` existe pour le développement local et émet un avertissement en production : ne l'utilisez pas en production.
 
-Les quatre exemples ci-dessous sont complets et exécutables dans [`examples/`](./examples), avec le traitement de référence dans [`examples/lib/handle-webhook.ts`](./examples/lib/handle-webhook.ts).
+Les quatre exemples ci-dessous sont complets et exécutables dans [`examples/`](./examples), avec le traitement de référence dans [`examples/lib/handle-webhook.ts`](./examples/lib/handle-webhook.ts). Les extraits ci-dessous omettent `signatureV2`, `timestamp` et `requireV2` par concision : les fichiers de `examples/` les passent.
 
 ### Express
 
@@ -385,7 +389,7 @@ Suivez exactement cette séquence :
 3. Vérifiez que `livemode` correspond à l'environnement de votre serveur. En cas d'écart, répondez `200`, ignorez et journalisez : les webhooks sandbox arrivent à la même adresse que ceux de production.
 4. Retrouvez la commande par `reference` dans **votre** base. Si elle est inconnue : `200`, ignorez, alerte.
 5. Appliquez la mise à jour par une **mise à jour conditionnelle** (voir [Persistance concurrente](#persistance-concurrente)).
-6. Répondez `200` vite. Passerelle abandonne après 10 s et retente 3 fois (2 s puis 10 s). Seule une réponse **HTTP 200 exactement** compte comme un succès, et le corps de la réponse est ignoré.
+6. Répondez `200` vite. Passerelle tente la livraison jusqu'à 3 fois. Seule une réponse **HTTP 200 exactement** compte comme un succès (un `204` est compté comme un échec). Ensuite, rattrapez l'état avec `payments.retrieve()`.
 7. Effets de bord en asynchrone et idempotents. Avant toute livraison de valeur : `payments.retrieve()` puis `assertPaid()` avec les valeurs attendues **stockées chez vous**.
 
 ```ts
@@ -406,7 +410,7 @@ async function handle(event: WebhookEvent): Promise<void> {
 
 - **Le dernier statut reçu fait foi.** Un `succeeded` peut arriver après un `failed` ou un `expired` (confirmation tardive d'un opérateur). L'inverse n'arrive jamais : `succeeded` est terminal.
 - `paymentMethod` peut valoir `null` dans un webhook authentique (paiement créé avec `ALL`) : ne l'exigez jamais non nul.
-- La signature ne contient **pas d'horodatage** : elle ne protège pas contre le rejeu d'un ancien webhook valide. Traitez les webhooks de façon idempotente.
+- La signature v1 ne couvre que le corps et ne détecte pas un rejeu. La signature v2 couvre l'horodatage (voir plus haut). Dans la fenêtre de tolérance, traitez les webhooks de façon idempotente.
 - Le corps est l'objet Paiement sans enveloppe, jamais `pending`. N'exigez jamais l'absence de champs inconnus : de nouveaux champs peuvent apparaître sans préavis.
 
 ## Persistance concurrente
@@ -504,8 +508,8 @@ const first = subscription.installments?.[0]?.payment;
 - `requestInstallmentPayment(reference, sequence)` : payer en avance ou obtenir un nouveau lien. Seule la prochaine échéance non payée est payable (`409` sinon).
 - `cancel(reference)` : les échéances non payées ne seront plus demandées, les payées ne sont pas remboursées.
 - `list()` filtre `status` en **MAJUSCULES** (`'ACTIVE'`), alors que l'objet Souscription renvoie des minuscules (`'active'`).
-- Les événements `subscription.*` arrivent sur une **adresse distincte** de celle des paiements, avec le même secret. Le paiement d'une échéance n'est jamais annoncé sur l'URL des paiements.
-- Avec `USSD_PROMPT`, le prompt de la première échéance part immédiatement, celui des suivantes seulement quand le client confirme sur le lien.
+- Les événements `subscription.*` arrivent sur une **adresse distincte** de celle des paiements, avec le même secret.
+- Le paiement de la première échéance est annoncé par `subscription.activated` (pas par `subscription.installment_paid`) ; les suivantes par `subscription.installment_paid`.
 
 ## Transactions, règlements, solde
 
@@ -647,7 +651,7 @@ Le SDK ne peut pas supprimer ces risques, il les nomme.
 | Risque                                | Origine                                                                                                                                     | Parade côté marchand                                                                                                                                                                |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Double paiement d'une commande        | Succès tardif d'une ancienne tentative, alors qu'une nouvelle a aussi réussi. Il n'existe ni API de remboursement ni annulation de paiement | Une clé par tentative, vérification par `retrieve()` avant toute nouvelle tentative, conservation de toutes les tentatives, alerte si plus d'une est `succeeded`, traitement manuel |
-| Rejeu d'un ancien webhook valide      | Signature sans horodatage                                                                                                                   | Mise à jour conditionnelle, livraison idempotente, relecture par `retrieve()` avant livraison                                                                                       |
+| Rejeu d'un ancien webhook valide      | Signature v1 sans horodatage                                                                                                                | Signature v2 avec `requireV2: true` (refus au-delà de 300 s), puis mise à jour conditionnelle, livraison idempotente, relecture par `retrieve()` avant livraison                    |
 | Paiement introuvable après 24 h       | Pas de recherche par clé d'idempotence ni par `metadata`                                                                                    | Persister la clé et la référence avant et après l'appel                                                                                                                             |
 | Livraison sur paiement simulé         | Webhooks sandbox à la même adresse                                                                                                          | Vérifier `livemode` (`assertPaid`)                                                                                                                                                  |
 | Livraison sur retour navigateur       | `returnUrl` forgeable                                                                                                                       | Ne livrer que sur un statut relu côté serveur                                                                                                                                       |

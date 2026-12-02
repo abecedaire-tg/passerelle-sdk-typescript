@@ -17,6 +17,9 @@ app.post(
       event = constructWebhookEvent({
         rawBody: req.body as Buffer,
         signature: req.get('X-Passerelle-Signature'),
+        signatureV2: req.get('X-Passerelle-Signature-V2'),
+        timestamp: req.get('X-Passerelle-Timestamp'),
+        requireV2: true,
         secret,
       });
     } catch (error) {
@@ -26,7 +29,7 @@ app.post(
       return;
     }
 
-    res.sendStatus(200); // 200 exactement, et vite (Passerelle abandonne après 10 s)
+    res.sendStatus(200); // 200 exactement (un 204 compte comme un échec), et vite
     void processWebhook(passerelle, event);
   },
 );

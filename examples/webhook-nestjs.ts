@@ -23,12 +23,17 @@ class WebhooksController {
   receive(
     @Req() req: RawBodyRequest<Request>,
     @Headers('x-passerelle-signature') signature?: string,
+    @Headers('x-passerelle-signature-v2') signatureV2?: string,
+    @Headers('x-passerelle-timestamp') timestamp?: string,
   ): void {
     let event: WebhookEvent;
     try {
       event = constructWebhookEvent({
         rawBody: req.rawBody as Buffer, // disponible grâce à { rawBody: true } plus bas
         signature,
+        signatureV2,
+        timestamp,
+        requireV2: true,
         secret: getWebhookSecret(),
       });
     } catch {

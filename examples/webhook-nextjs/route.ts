@@ -12,6 +12,9 @@ export async function POST(request: Request): Promise<Response> {
     event = constructWebhookEvent({
       rawBody,
       signature: request.headers.get('x-passerelle-signature'),
+      signatureV2: request.headers.get('x-passerelle-signature-v2'),
+      timestamp: request.headers.get('x-passerelle-timestamp'),
+      requireV2: true,
       secret: getWebhookSecret(),
     });
   } catch {

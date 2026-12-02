@@ -62,10 +62,9 @@ function isNewer(current: string, incoming: string): boolean {
   return toTime('incoming.updatedAt', incoming) > toTime('current.updatedAt', current);
 }
 
-/** pending < failed et expired < succeeded. */
+/** pending < failed et expired. `succeeded` est traité avant : il ne passe jamais par ici. */
 function paymentRank(status: PaymentStatus): number {
-  if (status === 'pending') return 0;
-  return status === 'succeeded' ? 2 : 1;
+  return status === 'pending' ? 0 : 1;
 }
 
 /** pending < active < completed et cancelled. */

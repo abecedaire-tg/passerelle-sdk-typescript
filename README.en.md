@@ -176,7 +176,7 @@ const payment = await passerelle.payments.create({
 - The **country is inferred** from `customerPhone`, which must therefore include the dialing code (`+228...`). Pass `country` to skip any inference.
 - `paymentMethod`: `MOBILE_MONEY` (default), `CARD` or `ALL`.
 - `amount`: strictly positive, at most 2 decimals. Compute it **server-side**, never from a form.
-- `metadata` and `description` are returned everywhere (responses, webhooks, transaction details) and `description` is shown to the customer. Put no secrets or unnecessary personal data in them: prefer an opaque order identifier.
+- `metadata` and `description` are returned everywhere (responses, webhooks, `rawRequestPayload` of the transaction detail) and `description` is shown to the customer. Put no secrets or unnecessary personal data in them: prefer an opaque order identifier.
 
 ### USSD prompt
 
@@ -265,17 +265,21 @@ import { constructWebhookEvent } from '@abecedaire/passerelle-sdk/webhooks';
 
 const event = constructWebhookEvent({
   rawBody: req.body, // RAW body, never a parsed object
-  signature: req.get('X-Passerelle-Signature'), // "sha256=<hex>"
+  signature: req.get('X-Passerelle-Signature'), // "sha256=<hex>", body only
+  signatureV2: req.get('X-Passerelle-Signature-V2'), // "sha256=<hex>", timestamped
+  timestamp: req.get('X-Passerelle-Timestamp'), // Unix seconds
+  requireV2: true, // require the timestamped signature
   secret: process.env.PASSERELLE_WEBHOOK_SECRET,
 });
 ```
 
 - The secret is in the dashboard or in `GET /merchants/me` (`webhookSigningSecret`). Never log it.
+- The v2 signature covers `<timestamp>.<body>`: the SDK rejects a webhook whose timestamp is more than 300 s away from your server clock (`toleranceSeconds`, 0 to disable that check). Always pass `requireV2: true`: without it, stripping the v2 header falls back to the v1 signature, which cannot detect a replay. Inside the tolerance window a replay is still possible: process webhooks idempotently.
 - `secret` accepts an array: useful for **rotation** without downtime (`[new, old]`).
 - The comparison is constant-time. If the body is already parsed, the error points you to `express.raw`.
 - Without a configured signature, no verification is possible. `parseUnverifiedWebhook` exists for local development and emits a warning in production: do not use it in production.
 
-The four examples below are complete and runnable in [`examples/`](./examples), with the reference processing in [`examples/lib/handle-webhook.ts`](./examples/lib/handle-webhook.ts).
+The four examples below are complete and runnable in [`examples/`](./examples), with the reference processing in [`examples/lib/handle-webhook.ts`](./examples/lib/handle-webhook.ts). The snippets below omit `signatureV2`, `timestamp` and `requireV2` for brevity: the files in `examples/` pass them.
 
 ### Express
 
@@ -385,7 +389,7 @@ Follow exactly this sequence:
 3. Check that `livemode` matches your server's environment. On mismatch, reply `200`, ignore and log: sandbox webhooks hit the same address as production ones.
 4. Find the order by `reference` in **your** database. If unknown: `200`, ignore, raise an alert.
 5. Apply the update with a **conditional update** (see [Concurrent persistence](#concurrent-persistence)).
-6. Reply `200` quickly. Passerelle gives up after 10 s and retries 3 times (2 s then 10 s). Only **exactly HTTP 200** counts as success, and the response body is ignored.
+6. Reply `200` quickly. Passerelle attempts delivery up to 3 times. Only **exactly HTTP 200** counts as success (a `204` is counted as a failure). Afterwards, catch up with `payments.retrieve()`.
 7. Side effects asynchronous and idempotent. Before any delivery of value: `payments.retrieve()` then `assertPaid()` with the expected values **stored on your side**.
 
 ```ts
@@ -406,7 +410,7 @@ async function handle(event: WebhookEvent): Promise<void> {
 
 - **The last status received wins.** A `succeeded` can arrive after a `failed` or an `expired` (late confirmation from an operator). The reverse never happens: `succeeded` is terminal.
 - `paymentMethod` can be `null` in an authentic webhook (payment created with `ALL`): never require it to be non-null.
-- The signature carries **no timestamp**: it does not protect against replay of an old valid webhook. Process webhooks idempotently.
+- The v1 signature covers the body only and cannot detect a replay. The v2 signature covers the timestamp (see above). Inside the tolerance window, process webhooks idempotently.
 - The body is the Payment object without an envelope, never `pending`. Never require the absence of unknown fields: new fields may appear without notice.
 
 ## Concurrent persistence
@@ -504,8 +508,8 @@ const first = subscription.installments?.[0]?.payment;
 - `requestInstallmentPayment(reference, sequence)`: pay early or get a new link. Only the next unpaid installment is payable (`409` otherwise).
 - `cancel(reference)`: unpaid installments will no longer be requested, paid ones are not refunded.
 - `list()` filters `status` in **UPPERCASE** (`'ACTIVE'`), while the Subscription object returns lowercase (`'active'`).
-- `subscription.*` events arrive at a **separate address** from payments, with the same secret. An installment payment is never announced on the payments URL.
-- With `USSD_PROMPT`, the first installment's prompt is sent immediately, the following ones only when the customer confirms on the link.
+- `subscription.*` events arrive at a **separate address** from payments, with the same secret.
+- Paying the first installment is announced by `subscription.activated` (not `subscription.installment_paid`); the following ones by `subscription.installment_paid`.
 
 ## Transactions, settlements, balance
 
@@ -644,14 +648,14 @@ await passerelle.payments.simulate(payment, { outcome: 'succeeded' });
 
 The SDK cannot remove these risks, it names them.
 
-| Risk                            | Origin                                                                                                         | Merchant-side mitigation                                                                                                                       |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Double payment of an order      | Late success of an old attempt while a new one also succeeded. There is no refund API nor payment cancellation | One key per attempt, check with `retrieve()` before any new attempt, keep all attempts, alert if more than one is `succeeded`, manual handling |
-| Replay of an old valid webhook  | Signature without timestamp                                                                                    | Conditional update, idempotent delivery, re-read with `retrieve()` before delivering                                                           |
-| Payment not found after 24 h    | No search by idempotency key or `metadata`                                                                     | Persist the key and the reference before and after the call                                                                                    |
-| Delivery on a simulated payment | Sandbox webhooks at the same address                                                                           | Check `livemode` (`assertPaid`)                                                                                                                |
-| Delivery on a browser return    | Forgeable `returnUrl`                                                                                          | Only deliver on a status re-read server-side                                                                                                   |
-| Redirect to a fraudulent page   | Response tampered by an intermediary                                                                           | `getTrustedRedirectUrl` (host allow-list, https)                                                                                               |
+| Risk                            | Origin                                                                                                         | Merchant-side mitigation                                                                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Double payment of an order      | Late success of an old attempt while a new one also succeeded. There is no refund API nor payment cancellation | One key per attempt, check with `retrieve()` before any new attempt, keep all attempts, alert if more than one is `succeeded`, manual handling         |
+| Replay of an old valid webhook  | v1 signature without timestamp                                                                                 | v2 signature with `requireV2: true` (rejected beyond 300 s), then conditional update, idempotent delivery, re-read with `retrieve()` before delivering |
+| Payment not found after 24 h    | No search by idempotency key or `metadata`                                                                     | Persist the key and the reference before and after the call                                                                                            |
+| Delivery on a simulated payment | Sandbox webhooks at the same address                                                                           | Check `livemode` (`assertPaid`)                                                                                                                        |
+| Delivery on a browser return    | Forgeable `returnUrl`                                                                                          | Only deliver on a status re-read server-side                                                                                                           |
+| Redirect to a fraudulent page   | Response tampered by an intermediary                                                                           | `getTrustedRedirectUrl` (host allow-list, https)                                                                                                       |
 
 ## Production checklist
 

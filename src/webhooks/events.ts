@@ -24,7 +24,9 @@ export type SubscriptionEventType = OpenString<
 
 /**
  * Événement de souscription, reçu sur l'adresse dédiée aux souscriptions (distincte de celle
- * des paiements), signé avec le même secret.
+ * des paiements), signé avec le même secret. Le paiement de la première échéance annonce
+ * `subscription.activated` (et non `subscription.installment_paid`) ; les suivantes annoncent
+ * `subscription.installment_paid`. Chaque requête porte `X-Passerelle-Event-Type`.
  * @see https://docs.passerelle.abecedaire.tg/guides/souscriptions#les-webhooks
  */
 export interface SubscriptionWebhookEvent {

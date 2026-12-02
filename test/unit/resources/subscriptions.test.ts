@@ -20,6 +20,7 @@ import type { FakeStep } from '../helpers/transport';
 
 const SUBSCRIPTION = loadFixture('subscription-active') as Record<string, unknown>;
 const PENDING_PAYMENT = loadFixture('payment-pending-xof');
+const PENDING_SUBSCRIPTION = loadFixture('subscription-pending');
 const SUMMARY = Object.fromEntries(
   Object.entries(SUBSCRIPTION).filter(([key]) => key !== 'installments'),
 );
@@ -279,6 +280,14 @@ describe('subscriptions.retrieve et list', () => {
     const page = await subscriptions.list();
     expect(page.data).toEqual([]);
     expect(transport.requests[0]?.url).toBe(`${BASE}/subscriptions`);
+  });
+
+  it('souscription non activée : échéances futures sans date ni paiement', async () => {
+    const { subscriptions } = setup([{ status: 200, body: PENDING_SUBSCRIPTION }]);
+    const subscription = await subscriptions.retrieve('sub_00000000-0000-4000-8000-000000000001');
+    expect(subscription.activatedAt).toBeNull();
+    expect(subscription.installments?.[1]).toMatchObject({ dueDate: null, payment: null });
+    expect(JSON.stringify(subscription)).toBe(JSON.stringify(PENDING_SUBSCRIPTION));
   });
 });
 

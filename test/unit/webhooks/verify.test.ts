@@ -236,3 +236,93 @@ describe('parseUnverifiedWebhook', () => {
     expect(isProductionRuntime({ process: { env: { NODE_ENV: 'production' } } })).toBe(true);
   });
 });
+
+describe('signature v2 horodatée', () => {
+  const TS = '1796164208';
+  const AT = Number(TS) * 1000;
+  const signV2 = (body: string, timestamp: string = TS, secret: string = SECRET): string =>
+    `sha256=${createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex')}`;
+  const base: VerifyWebhookParams = {
+    rawBody: BODY,
+    signature: undefined,
+    secret: SECRET,
+    signatureV2: signV2(BODY),
+    timestamp: TS,
+    now: AT,
+  };
+
+  it('valide : acceptée, événement rendu tel quel', () => {
+    expect(verifyWebhookSignature(base)).toBe(true);
+    expect(JSON.stringify(constructWebhookEvent(base))).toBe(BODY);
+  });
+
+  it('la v2 est vérifiée à la place de la v1, même si la v1 est fausse', () => {
+    expect(verifyWebhookSignature({ ...base, signature: sign('autre') })).toBe(true);
+  });
+
+  it('v2 signée avec un autre horodatage : refusée même si la v1 est valide', () => {
+    const params = { ...base, signature: sign(BODY), signatureV2: signV2(BODY, '1796164209') };
+    expect(verifyWebhookSignature(params)).toBe(false);
+    expect(failureOf(params).reason).toBe('signature_mismatch');
+  });
+
+  it('tolérance par défaut de 300 s, dans les deux sens', () => {
+    expect(verifyWebhookSignature({ ...base, now: AT + 299_000 })).toBe(true);
+    expect(verifyWebhookSignature({ ...base, now: AT - 299_000 })).toBe(true);
+    for (const now of [AT + 301_000, AT - 301_000]) {
+      expect(verifyWebhookSignature({ ...base, now })).toBe(false);
+      expect(failureOf({ ...base, now }).reason).toBe('timestamp_out_of_tolerance');
+    }
+  });
+
+  it('tolérance personnalisée, et 0 désactive le contrôle de l âge', () => {
+    expect(verifyWebhookSignature({ ...base, now: AT + 60_000, toleranceSeconds: 30 })).toBe(false);
+    expect(verifyWebhookSignature({ ...base, now: AT + 1e10, toleranceSeconds: 0 })).toBe(true);
+  });
+
+  it.each([undefined, null, ''])('horodatage absent (%j)', (timestamp) => {
+    const params = { ...base, timestamp };
+    expect(verifyWebhookSignature(params)).toBe(false);
+    expect(failureOf(params).reason).toBe('missing_timestamp');
+  });
+
+  it.each(['abc', '12.5', '-5', '1796164208000000'])('horodatage mal formé : %s', (timestamp) => {
+    expect(failureOf({ ...base, timestamp }).reason).toBe('malformed_timestamp');
+  });
+
+  it('requireV2 refuse une signature v1 valide seule', () => {
+    const v1Only: VerifyWebhookParams = { rawBody: BODY, signature: sign(BODY), secret: SECRET };
+    expect(verifyWebhookSignature(v1Only)).toBe(true);
+    const required = { ...v1Only, requireV2: true };
+    expect(verifyWebhookSignature(required)).toBe(false);
+    expect(failureOf(required).reason).toBe('missing_signature');
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY, '300'])(
+    'tolérance invalide (%j) : erreur d intégration',
+    (bad) => {
+      const params = { ...base, toleranceSeconds: bad as unknown as number };
+      expect(() => verifyWebhookSignature(params)).toThrow(WebhookSignatureVerificationError);
+      expect(() => constructWebhookEvent(params)).toThrow(WebhookSignatureVerificationError);
+    },
+  );
+
+  it('horodatage non textuel (appel JavaScript) : mal formé', () => {
+    const params = { ...base, timestamp: 1796164208 as unknown as string };
+    expect(verifyWebhookSignature(params)).toBe(false);
+    expect(failureOf(params).reason).toBe('malformed_timestamp');
+  });
+
+  it('sans now injecté : utilise l horloge réelle', () => {
+    const fresh = String(Math.floor(Date.now() / 1000));
+    const live = (timestamp: string): VerifyWebhookParams => ({
+      rawBody: BODY,
+      signature: undefined,
+      secret: SECRET,
+      signatureV2: signV2(BODY, timestamp),
+      timestamp,
+    });
+    expect(verifyWebhookSignature(live(fresh))).toBe(true);
+    expect(verifyWebhookSignature(live(TS))).toBe(false);
+  });
+});

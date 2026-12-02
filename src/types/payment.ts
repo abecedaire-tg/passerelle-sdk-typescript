@@ -183,6 +183,7 @@ export interface PaymentSimulation {
   /** Chaîne, contrairement à l'objet Paiement. */
   readonly amount: string;
   readonly currency: string;
+  readonly description?: string | null;
   readonly merchantName: string;
   readonly createdAt: IsoDateString;
   readonly updatedAt: IsoDateString;

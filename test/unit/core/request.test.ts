@@ -300,6 +300,16 @@ describe('executeRequest : résultat agrégé des tentatives', () => {
     expect((error as PasserelleConnectionError).requestOutcome).toBe('unknown');
   });
 
+  it('annulation pendant l attente après un refus de connexion : not_sent', async () => {
+    const transport = fakeTransport([refused()]);
+    const { ctx } = createTestContext(transport, {
+      sleep: () => Promise.reject(new TransportFailure('aborted', 'not_sent')),
+    });
+    const error = await rejectionOf(executeRequest(ctx, getPayment));
+    expect(error).toBeInstanceOf(PasserelleAbortError);
+    expect((error as PasserelleAbortError).requestOutcome).toBe('not_sent');
+  });
+
   it('timeout : PasserelleTimeoutError avec le délai de l appel', async () => {
     const timeout = (): TransportFailure => new TransportFailure('timeout', 'unknown');
     const transport = fakeTransport([timeout(), timeout(), timeout()]);

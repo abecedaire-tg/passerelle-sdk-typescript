@@ -47,7 +47,7 @@ export interface SubscriptionInstallment {
   readonly sequence: number;
   readonly amount: number;
   readonly status: InstallmentStatus;
-  readonly dueDate: IsoDateString;
+  readonly dueDate: IsoDateString | null;
   readonly paidAt: IsoDateString | null;
   /** Paiement qui a réglé l'échéance, sinon le dernier lien émis, sinon null. */
   readonly payment: Payment | null;

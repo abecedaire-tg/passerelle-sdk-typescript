@@ -22,6 +22,9 @@ app.post('/webhooks/passerelle', async (request, reply) => {
     event = constructWebhookEvent({
       rawBody: request.body as Buffer,
       signature: request.headers['x-passerelle-signature'] as string | undefined,
+      signatureV2: request.headers['x-passerelle-signature-v2'] as string | undefined,
+      timestamp: request.headers['x-passerelle-timestamp'] as string | undefined,
+      requireV2: true,
       secret,
     });
   } catch {

@@ -1,0 +1,103 @@
+{
+  "reference": "sub_00000000-0000-4000-8000-000000000001",
+  "status": "pending",
+  "sandbox": true,
+  "livemode": false,
+  "customer": {
+    "name": "Jane Doe",
+    "phone": "+22890123456",
+    "email": null
+  },
+  "description": "sonde souscription",
+  "metadata": {
+    "orderId": "sub-1"
+  },
+  "country": "TG",
+  "currency": "XOF",
+  "paymentMethod": "MOBILE_MONEY",
+  "transactionType": "REDIRECT_LINK",
+  "installment": {
+    "amount": 5000,
+    "intervalDays": 30,
+    "count": 3
+  },
+  "reminders": {
+    "email": false,
+    "sms": false
+  },
+  "totalAmount": 15000,
+  "paidAmount": 0,
+  "remainingAmount": 15000,
+  "paidCount": 0,
+  "overdueCount": 0,
+  "nextInstallment": {
+    "sequence": 1,
+    "amount": 5000,
+    "status": "due",
+    "dueDate": "2026-12-01T22:30:41.191Z"
+  },
+  "installments": [
+    {
+      "sequence": 1,
+      "amount": 5000,
+      "status": "due",
+      "dueDate": "2026-12-01T22:30:41.191Z",
+      "paidAt": null,
+      "payment": {
+        "reference": "pay_00000000-0000-4000-8000-000000000001",
+        "code": "99000000000001",
+        "status": "pending",
+        "isFinal": false,
+        "livemode": false,
+        "source": "subscription",
+        "subscription": {
+          "reference": "sub_00000000-0000-4000-8000-000000000001",
+          "installment": 1
+        },
+        "paymentLink": null,
+        "amount": 5000,
+        "currency": "XOF",
+        "amountXOF": 5000,
+        "exchange": null,
+        "country": "TG",
+        "paymentMethod": "MOBILE_MONEY",
+        "operator": "TMONEY",
+        "customer": {
+          "name": "Jane Doe",
+          "phone": "+22890123456"
+        },
+        "description": "sonde souscription - Échéance 1/3",
+        "metadata": {
+          "orderId": "sub-1"
+        },
+        "redirectUrl": "https://passerelle.abecedaire.tg/pay/99000000000001",
+        "paymentStatusUrl": null,
+        "failureReason": null,
+        "createdAt": "2026-12-01T22:30:41.956Z",
+        "paidAt": null,
+        "updatedAt": "2026-12-01T22:30:42.016Z"
+      }
+    },
+    {
+      "sequence": 2,
+      "amount": 5000,
+      "status": "scheduled",
+      "dueDate": null,
+      "paidAt": null,
+      "payment": null
+    },
+    {
+      "sequence": 3,
+      "amount": 5000,
+      "status": "scheduled",
+      "dueDate": null,
+      "paidAt": null,
+      "payment": null
+    }
+  ],
+  "createdAt": "2026-12-01T22:30:41.220Z",
+  "activatedAt": null,
+  "completedAt": null,
+  "cancelledAt": null,
+  "updatedAt": "2026-12-01T22:30:42.177Z"
+}
