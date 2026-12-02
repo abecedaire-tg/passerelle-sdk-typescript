@@ -244,7 +244,6 @@ Rules to follow:
 - **Pitfall: do not use "one order = one key".** If the first payment of an order fails and the customer tries again, reusing the same key within 24 h returns the original (failed) payment instead of creating a new one. Recommended format: `order-<id>-attempt-<n>`, where `n` only increases once the previous attempt is **final and unsuccessful**.
 - **Persist the key in your database before the call.** The automatic key only protects against the SDK's internal retries, not against a crash or restart of your process between sending and receiving the response.
 - A replayed response describes the payment **as it was at creation** (often `pending`). For the current state, use `retrieve`. `meta.idempotentReplayed` flags a replay.
-- Keys are specific to the endpoint and the API key: a sandbox key never replays a real payment.
 - `409`: `IdempotencyConflictError`. Either the content differs (integration bug: new request, new key), or the first request is still in progress (wait a few seconds, same key). The API does not distinguish them with a code, so the SDK never retries automatically.
 
 ### Unknown result after a network failure
@@ -408,7 +407,7 @@ async function handle(event: WebhookEvent): Promise<void> {
 
 ### Semantics to know
 
-- **The last status received wins.** A `succeeded` can arrive after a `failed` or an `expired` (late confirmation from an operator). The reverse never happens: `succeeded` is terminal.
+- **The last status received wins.** According to Passerelle's documentation, a `succeeded` can arrive after a `failed` or an `expired` (late confirmation from an operator), never the reverse. The SDK treats `succeeded` as terminal in every case.
 - `paymentMethod` can be `null` in an authentic webhook (payment created with `ALL`): never require it to be non-null.
 - The v1 signature covers the body only and cannot detect a replay. The v2 signature covers the timestamp (see above). Inside the tolerance window, process webhooks idempotently.
 - The body is the Payment object without an envelope, never `pending`. Never require the absence of unknown fields: new fields may appear without notice.
@@ -685,12 +684,12 @@ const passerelle = new Passerelle({ apiKey, fetch: globalThis.fetch });
 
 Signature verification (`/webhooks`) uses `node:crypto`: it is not available on runtimes without that module.
 
-Out of the SDK's scope: the MCP server (`POST /mcp`), intended for AI agents, routing preferences (dashboard) and the payment QR code (not yet available).
+Out of the SDK's scope: the MCP server (`POST /mcp`), intended for AI agents, routing preferences (dashboard), the payment QR code (not yet available), sign-up (`start-collecting`, which durably changes the account: use the dashboard) and settlement webhooks (`payoutWebhookUrl`), whose schema is not described by the documentation.
 
 ## FAQ
 
 **Why no phone number library?**
-The Passerelle API already infers the country from the number and, in Togo, the operator from the prefix. A second validation in the SDK, based on other metadata, would sooner or later diverge from the server and reject numbers the API accepts (portability, new ranges). Such a library would also weigh 80 to 145 kB, versus under 15 kB for this entire SDK, and every security update would depend on our release cadence. The SDK therefore performs a single check: without `country`, `customerPhone` must start with `+` (international dialing code), to catch a forgotten dialing code before the network call. It does not validate that the number exists. If you want rich validation in your form, add it in your application.
+The Passerelle API already infers the country from the number and, in Togo, the operator from the prefix. A second validation in the SDK, based on other metadata, would sooner or later diverge from the server and reject numbers the API accepts (portability, new ranges). Such a library would also add a dependency, and every security update would depend on our release cadence. The SDK therefore performs a single check: without `country`, `customerPhone` must start with `+` (international dialing code), to catch a forgotten dialing code before the network call. It does not validate that the number exists. If you want rich validation in your form, add it in your application.
 
 **Why is my `customerPhone` rejected before sending?**
 Without `country`, the international dialing code is required (`+22890123456`). Pass `country: 'TG'` for a local number.
@@ -702,10 +701,10 @@ No. The SDK refuses to initialize in a browser. Create the payment on your serve
 `PaymentWaitTimeoutError` means the payment was still `pending` at the deadline. The customer can still pay: re-read it with `retrieve()` or wait for its webhook.
 
 **Can a `failed` payment become `succeeded`?**
-Rarely: if an operator confirms afterwards, you receive a second `succeeded` webhook for the same reference. The last status received wins, and `shouldApplyPaymentUpdate` flags it as `late_success`.
+According to Passerelle's documentation, rarely: if an operator confirms afterwards, a second `succeeded` webhook arrives for the same reference. This case cannot be reproduced in sandbox (a resolved transaction can no longer be simulated). The SDK does not depend on it: `succeeded` is terminal and `shouldApplyPaymentUpdate` flags it as `late_success`.
 
-**Where are the undocumented API points?**
-They are listed in [GAPS.md](./GAPS.md) with the assumption retained by the SDK.
+**How does the SDK handle behaviors that cannot be observed?**
+It does not depend on them: see [docs/adr/0002-comportements-non-observables.md](./docs/adr/0002-comportements-non-observables.md).
 
 ## License
 
