@@ -230,7 +230,7 @@ assertPaid(payment, {
 
 ## Idempotency
 
-An idempotency key prevents a request resent after a network failure from creating a second payment. It applies to `payments.create` and `subscriptions.create`, and lives **24 hours**.
+An idempotency key prevents a request resent after a network failure from creating a second payment. It applies to `payments.create` and `subscriptions.create`. Passerelle announces a 24-hour retention: do not rely on any exact duration, and persist the payment reference as well as the key.
 
 ```ts
 await passerelle.payments.create(params, { idempotencyKey: 'order-42-attempt-1' });

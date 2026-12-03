@@ -67,7 +67,8 @@ Le SDK s'exécute sur le serveur du marchand. Il protège contre les erreurs d'i
 Ces risques viennent de l'API ou de l'application du marchand. Ils sont détaillés avec leurs parades dans la section « Risques résiduels et parades » du [README](./README.md).
 
 - **Double paiement d'une commande** après un succès tardif d'une ancienne tentative : il n'existe ni API de remboursement ni annulation de paiement.
-- **Rejeu d'un ancien webhook valide, dans la fenêtre de tolérance** : la signature v2 horodatée (`requireV2: true`) refuse tout webhook plus ancien que 300 s, mais un rejeu immédiat reste possible : le traitement doit être idempotent.- **Paiement introuvable après 24 h** : aucune recherche par clé d'idempotence ou par `metadata`.
+- **Rejeu d'un ancien webhook valide, dans la fenêtre de tolérance** : la signature v2 horodatée (`requireV2: true`) refuse tout webhook plus ancien que 300 s, mais un rejeu immédiat reste possible : le traitement doit être idempotent.
+- **Paiement introuvable après une coupure** : aucune recherche par clé d'idempotence ni par `metadata` (le filtre `q` ne couvre que la référence et le code).
 - **Livraison sur un retour navigateur** : `returnUrl` est forgeable, seule une relecture côté serveur fait foi.
 - **Compromission de votre serveur ou de votre variable d'environnement** : le SDK ne peut pas protéger une clé déjà volée. Régénérez-la depuis le tableau de bord (Paramètres, Développeurs).
 
