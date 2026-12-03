@@ -262,7 +262,6 @@ describe('subscriptions.retrieve et list', () => {
   it.each([
     [{ status: 'active' }, 'status'],
     [{ environment: 'test' }, 'environment'],
-    [{ overdue: 'oui' }, 'overdue'],
     [{ q: 42 }, 'q'],
   ])('list %j : refusé avant envoi', async (params, field) => {
     const { subscriptions, transport } = setup([]);
@@ -271,6 +270,14 @@ describe('subscriptions.retrieve et list', () => {
     );
     expect((error as PasserelleValidationError).issues[0]?.field).toBe(field);
     expect(transport.requests).toHaveLength(0);
+  });
+
+  it('overdue invalide : transmis tel quel (l API l ignore)', async () => {
+    const { subscriptions, transport } = setup([
+      { status: 200, body: { items: [], total: 0, page: 1, limit: 20 } },
+    ]);
+    await subscriptions.list({ overdue: 'oui' } as unknown as SubscriptionListParams);
+    expect(transport.requests[0]?.url).toBe(`${BASE}/subscriptions?overdue=oui`);
   });
 
   it('list sans paramètre', async () => {

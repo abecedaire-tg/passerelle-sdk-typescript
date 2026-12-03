@@ -70,8 +70,7 @@ export interface TransactionDetail extends TransactionSummary {
 
 export interface TransactionListParams {
   status?: TransactionStatus;
-  /** Valeur libre : l'API renvoie des partenaires absents de sa Référence (ex. FEDAPAY). */
-  gatewayCode?: OpenString<GatewayCode>;
+  gatewayCode?: GatewayCode;
   environment?: Environment;
   country?: Country;
   paymentMethod?: PaymentMethod;

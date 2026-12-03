@@ -50,6 +50,7 @@ describe('transactions.list', () => {
     [{ q: 42 }, 'q'],
     [{ from: 'hier' }, 'from'],
     [{ to: new Date('invalide') }, 'to'],
+    [{ gatewayCode: 'STRIPE' }, 'gatewayCode'],
   ])('%j : refusé avant envoi', async (params, field) => {
     const { transactions, transport } = setup([]);
     const error = await rejectionOf(
@@ -68,7 +69,7 @@ describe('transactions.list', () => {
     expect((error as Error).message).toContain('La clé sandbox ne sert');
   });
 
-  it('gatewayCode libre : un partenaire absent de la Référence est transmis', async () => {
+  it('gatewayCode : les 4 partenaires de l API, FEDAPAY compris, sont acceptés', async () => {
     const { transactions, transport } = setup([
       { status: 200, body: { items: [], total: 0, page: 1, limit: 20 } },
     ]);

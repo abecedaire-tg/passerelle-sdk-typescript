@@ -81,7 +81,6 @@ function validateListFilters(params: Record<string, unknown>): ValidationIssue[]
   const issues: ValidationIssue[] = [];
   checkOptionalEnum(issues, 'status', params['status'], LIST_STATUSES);
   checkOptionalEnum(issues, 'environment', params['environment'], ENVIRONMENTS);
-  checkOptionalBoolean(issues, 'overdue', params['overdue']);
   checkOptionalString(issues, 'q', params['q']);
   return issues;
 }

@@ -152,6 +152,13 @@ export function checkIntegerRange(
 }
 
 export const ENVIRONMENTS: readonly string[] = ['production', 'sandbox'];
+
+export const GATEWAY_CODES: readonly string[] = [
+  'PAYGATE_GLOBAL',
+  'MONEYFUSION',
+  'KKIAPAY',
+  'FEDAPAY',
+];
 export const PAYMENT_METHODS: readonly string[] = ['CARD', 'MOBILE_MONEY'];
 
 /**

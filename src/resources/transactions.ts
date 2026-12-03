@@ -8,6 +8,7 @@ import type { QueryValue, RequestContext, RequestOptions } from '../core/request
 import {
   COUNTRIES,
   ENVIRONMENTS,
+  GATEWAY_CODES,
   PAYMENT_METHODS,
   checkOptionalDate,
   checkOptionalEnum,
@@ -33,10 +34,10 @@ function validatePeriod(filters: Record<string, unknown>, issues: ValidationIssu
 }
 
 function validateTransactionFilters(filters: Record<string, unknown>): ValidationIssue[] {
-  // Valeurs documentées de chaque filtre. gatewayCode n'est pas validé : l'API renvoie des
-  // partenaires absents de sa Référence (ex. FEDAPAY).
+  // Valeurs acceptées de chaque filtre, relevées dans les refus de l'API.
   const issues: ValidationIssue[] = [];
   checkOptionalEnum(issues, 'status', filters['status'], TRANSACTION_STATUSES);
+  checkOptionalEnum(issues, 'gatewayCode', filters['gatewayCode'], GATEWAY_CODES);
   checkOptionalEnum(issues, 'country', filters['country'], COUNTRIES);
   checkOptionalEnum(issues, 'paymentMethod', filters['paymentMethod'], PAYMENT_METHODS);
   checkOptionalString(issues, 'q', filters['q']);
