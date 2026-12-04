@@ -61,7 +61,7 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       # Aucune installation : on teste le dist tel qu'un marchand le recevrait.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
