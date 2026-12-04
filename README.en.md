@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/abecedaire-tg/passerelle-sdk-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/abecedaire-tg/passerelle-sdk-typescript/actions/workflows/ci.yml)
 ![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
-[![license](https://img.shields.io/npm/l/@abecedaire/passerelle-sdk)](./LICENSE)
+[![license](https://img.shields.io/github/license/abecedaire-tg/passerelle-sdk-typescript)](./LICENSE)
 
 The official TypeScript client for the [Passerelle](https://docs.passerelle.abecedaire.tg) API: accept mobile money and card payments across West Africa with a single API.
 
