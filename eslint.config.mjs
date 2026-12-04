@@ -12,7 +12,7 @@ export default defineConfig(
 
   // Code source et tests TypeScript : règles strictes avec typage.
   {
-    files: ['src/**/*.ts', 'test/unit/**/*.ts', 'test/types/**/*.ts'],
+    files: ['src/**/*.ts', 'test/unit/**/*.ts', 'test/types/**/*.ts', 'test/live/**/*.ts'],
     extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
     languageOptions: {
       parserOptions: {
