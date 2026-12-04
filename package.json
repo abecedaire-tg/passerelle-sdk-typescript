@@ -1,6 +1,6 @@
 {
   "name": "@abecedaire/passerelle-sdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Client TypeScript officiel de l'API Passerelle, orchestrateur de paiement temps réel pour l'Afrique de l'Ouest.",
   "license": "MIT",
   "author": "Darrylwin",
@@ -8,6 +8,9 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/abecedaire-tg/passerelle-sdk-typescript.git"
+  },
+  "bugs": {
+    "url": "https://github.com/abecedaire-tg/passerelle-sdk-typescript/issues"
   },
   "keywords": [
     "passerelle",
@@ -67,18 +70,24 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "size": "size-limit",
+    "changeset": "changeset",
+    "version-packages": "changeset version && prettier --write package.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:smoke": "node test/smoke/smoke.cjs && node test/smoke/smoke.mjs",
     "test:live": "vitest run --config vitest.live.config.ts",
     "check:package": "publint --strict && attw --pack .",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run test:smoke && npm run check:package",
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run test:smoke && npm run size && npm run check:package",
     "prepublishOnly": "npm run verify"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
+    "@changesets/changelog-github": "2.0.1",
+    "@changesets/cli": "3.1.0",
     "@eslint/js": "10.0.1",
+    "@size-limit/preset-small-lib": "14.3.0",
     "@types/node": "22.20.7",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.16.0",
@@ -87,6 +96,7 @@
     "globals": "17.14.0",
     "prettier": "3.10.1",
     "publint": "0.3.25",
+    "size-limit": "14.3.0",
     "tsup": "9.0.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",

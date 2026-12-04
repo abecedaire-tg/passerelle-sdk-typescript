@@ -1,0 +1,76 @@
+name: Signaler un bogue
+description: Le SDK ne se comporte pas comme documenté.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de masquer toute clé API (`sk_...`), tout secret webhook et toute donnée de client avant de poster.
+        Pour une faille de sécurité, n'ouvrez pas d'issue : utilisez le signalement privé.
+  - type: input
+    id: sdk-version
+    attributes:
+      label: Version du SDK
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: node-version
+    attributes:
+      label: Version de Node.js (ou runtime)
+      placeholder: Node 20.11.0
+    validations:
+      required: true
+  - type: dropdown
+    id: module-format
+    attributes:
+      label: Format de module
+      options:
+        - ESM
+        - CommonJS
+        - Je ne sais pas
+    validations:
+      required: true
+  - type: dropdown
+    id: key-environment
+    attributes:
+      label: Environnement de la clé
+      options:
+        - Sandbox (sk_sandbox_)
+        - Production
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description du problème
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Code minimal pour reproduire
+      render: ts
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportement attendu et comportement observé
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Message d'erreur ou logs
+      description: Incluez `error.code`, `error.status` et `meta.requestId` si disponibles.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Vérifications
+      options:
+        - label: J'ai masqué toute clé API, tout secret et toute donnée personnelle.
+          required: true
+        - label: J'ai lu le README et la documentation de l'API.
+          required: true

@@ -1,0 +1,35 @@
+name: Proposer une fonctionnalité
+description: Une amélioration de l'API publique du SDK.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Le SDK suit des principes stricts : zéro dépendance, Node.js 14.18, aucune logique serveur dupliquée.
+        Une proposition qui les contredit sera refusée.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problème à résoudre
+      description: Décrivez le besoin concret, pas la solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposition
+      description: Signature d'API souhaitée, avec un exemple d'utilisation.
+      render: ts
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives envisagées
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Vérifications
+      options:
+        - label: Cette fonctionnalité ne nécessite pas de dépendance runtime.
+          required: true
+        - label: Elle correspond à un comportement documenté de l'API Passerelle.
+          required: true

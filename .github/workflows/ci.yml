@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Qualité (lint, types, tests, paquet)
+    name: Qualité (lint, types, tests, taille, paquet)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,6 +28,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:coverage
       - run: npm run build
+      - run: npm run size
       - name: Typecheck des exemples
         run: |
           cd examples
@@ -66,3 +67,29 @@ jobs:
           path: dist
       - run: node test/smoke/smoke.cjs
       - run: node test/smoke/smoke.mjs
+
+  types:
+    name: Types consommateur TypeScript ${{ matrix.typescript }}
+    needs: quality
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        typescript: ['4.7', '5.0', 'latest']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      # Le SDK est installé depuis un tarball : l'exports map et les .d.ts sont testés tels que publiés.
+      - run: npm pack --pack-destination "${RUNNER_TEMP}"
+      - name: Compiler le projet consommateur
+        working-directory: test/consumer
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts "${RUNNER_TEMP}"/abecedaire-passerelle-sdk-*.tgz "typescript@${{ matrix.typescript }}"
+          npx tsc --version
+          npx tsc -p .

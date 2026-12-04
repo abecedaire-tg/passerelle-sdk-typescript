@@ -1,0 +1,8 @@
+*                              @Darrylwin
+/src/webhooks/                 @Darrylwin
+/src/core/idempotency.ts       @Darrylwin
+/src/core/retry.ts             @Darrylwin
+/src/core/redact.ts            @Darrylwin
+/src/helpers/                  @Darrylwin
+/.github/                      @Darrylwin
+/SECURITY.md                   @Darrylwin

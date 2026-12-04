@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Signaler une faille de sécurité
+    url: https://github.com/abecedaire-tg/passerelle-sdk-typescript/security/advisories/new
+    about: Ne créez jamais d'issue publique pour une faille de sécurité.
+  - name: Documentation de l'API Passerelle
+    url: https://docs.passerelle.abecedaire.tg
+    about: Le comportement de l'API (paiements, webhooks, sandbox) y est décrit.

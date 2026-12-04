@@ -2,6 +2,13 @@
 
 [🇫🇷 Français](./README.md) | 🇬🇧 English
 
+[![npm](https://img.shields.io/npm/v/@abecedaire/passerelle-sdk)](https://www.npmjs.com/package/@abecedaire/passerelle-sdk)
+[![CI](https://github.com/abecedaire-tg/passerelle-sdk-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/abecedaire-tg/passerelle-sdk-typescript/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/abecedaire-tg/passerelle-sdk-typescript/actions/workflows/codeql.yml/badge.svg)](https://github.com/abecedaire-tg/passerelle-sdk-typescript/actions/workflows/codeql.yml)
+[![node](https://img.shields.io/node/v/@abecedaire/passerelle-sdk)](https://www.npmjs.com/package/@abecedaire/passerelle-sdk)
+![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
+[![license](https://img.shields.io/npm/l/@abecedaire/passerelle-sdk)](./LICENSE)
+
 The official TypeScript client for the [Passerelle](https://docs.passerelle.abecedaire.tg) API: accept mobile money and card payments across West Africa with a single API.
 
 ```ts
@@ -705,6 +712,12 @@ According to Passerelle's documentation, rarely: if an operator confirms afterwa
 
 **How does the SDK handle behaviors that cannot be observed?**
 It does not depend on them: see [docs/adr/0002-comportements-non-observables.md](./docs/adr/0002-comportements-non-observables.md).
+
+## Contributing and security
+
+- Contribution guide: [CONTRIBUTING.md](./CONTRIBUTING.md)
+- Security vulnerability: [SECURITY.md](./SECURITY.md)
+- Release history: [CHANGELOG.md](./CHANGELOG.md)
 
 ## License
 
