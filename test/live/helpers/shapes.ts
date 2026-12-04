@@ -265,6 +265,14 @@ export const merchant: Check = object({
   isSandboxMode: bool,
   verificationStatus: str,
   user: object({ id: str, firstName: str, lastName: str, email: str, role: str }),
+  country: optional(anything),
+  additionalCountries: optional(anything),
+  defaultPaymentMethods: optional(anything),
+  phone: optional(anything),
+  sandboxKeyRequiredFrom: optional(anything),
+  webhookUrl: optional(anything),
+  payoutWebhookUrl: optional(anything),
+  defaultReturnUrl: optional(anything),
 });
 
 export const balance: Check = object({ currency: str, amount: num, sandboxAmount: num });
