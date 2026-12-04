@@ -2,10 +2,7 @@
 
 🇫🇷 Français | [🇬🇧 English](./README.en.md)
 
-[![npm](https://img.shields.io/npm/v/@abecedaire/passerelle-sdk)](https://www.npmjs.com/package/@abecedaire/passerelle-sdk)
 [![CI](https://github.com/abecedaire-tg/passerelle-sdk-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/abecedaire-tg/passerelle-sdk-typescript/actions/workflows/ci.yml)
-[![CodeQL](https://github.com/abecedaire-tg/passerelle-sdk-typescript/actions/workflows/codeql.yml/badge.svg)](https://github.com/abecedaire-tg/passerelle-sdk-typescript/actions/workflows/codeql.yml)
-[![node](https://img.shields.io/node/v/@abecedaire/passerelle-sdk)](https://www.npmjs.com/package/@abecedaire/passerelle-sdk)
 ![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
 [![license](https://img.shields.io/npm/l/@abecedaire/passerelle-sdk)](./LICENSE)
 
