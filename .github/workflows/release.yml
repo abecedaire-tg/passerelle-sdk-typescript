@@ -35,7 +35,7 @@ jobs:
 
       # Sans option publish : l'action ouvre ou met à jour la PR de version quand des
       # changesets existent, et ne fait rien d'autre. Elle ne crée aucun tag.
-      - uses: changesets/action@v1
+      - uses: changesets/action@v2
         with:
           version: npm run version-packages
           title: 'chore: version packages'
